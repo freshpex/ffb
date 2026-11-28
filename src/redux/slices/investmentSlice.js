@@ -66,8 +66,6 @@ export const fetchInvestmentPlans = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await apiClient.get("/investments/plans");
-      console.log("Investment plans response:", response.data);
-      console.log("Investment plans data:", response.data.data);
       return response.data.data || [];
     } catch (error) {
       console.error("Error fetching investment plans:", error);
@@ -83,7 +81,6 @@ export const fetchUserInvestments = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await apiClient.get("/investments/user");
-      console.log("User investments response:", response.data);
       return response.data;
     } catch (error) {
       console.error("Error fetching user investments:", error);
@@ -256,10 +253,13 @@ const investmentSlice = createSlice({
         state.status.cancellation = "loading";
       })
       .addCase(cancelInvestment.fulfilled, (state, action) => {
+        const cancelled = action.payload?.data?.investment || action.payload?.data || action.payload;
+        const cancelledId = cancelled?._id || cancelled?.id;
         state.userInvestments.active = state.userInvestments.active.filter(
-          (investment) => investment.id !== action.payload.id,
+          (investment) =>
+            (investment._id || investment.id) !== cancelledId,
         );
-        state.userInvestments.history.unshift(action.payload);
+        state.userInvestments.history.unshift(cancelled);
         state.status.cancellation = "succeeded";
         state.error.cancellation = null;
       })
@@ -273,10 +273,13 @@ const investmentSlice = createSlice({
         state.status.withdrawal = "loading";
       })
       .addCase(withdrawInvestment.fulfilled, (state, action) => {
+        const withdrawn = action.payload?.data?.investment || action.payload?.data || action.payload;
+        const withdrawnId = withdrawn?._id || withdrawn?.id;
         state.userInvestments.active = state.userInvestments.active.filter(
-          (investment) => investment.id !== action.payload.id,
+          (investment) =>
+            (investment._id || investment.id) !== withdrawnId,
         );
-        state.userInvestments.history.unshift(action.payload);
+        state.userInvestments.history.unshift(withdrawn);
         state.status.withdrawal = "succeeded";
         state.error.withdrawal = null;
       })
@@ -344,12 +347,35 @@ export const allTheOnes = createSelector(
 
 export const selectInvestmentStatus = createSelector(
   [getInvestmentState, (_, operation) => operation],
-  (investments, operation) => investments?.status[operation] || "idle",
+  (investments, operation) => {
+    // Backward-compatible: if called without an operation, return overall loading
+    // based on the two main fetches.
+    if (!operation) {
+      const fetchPlans = investments?.status?.fetchPlans || "idle";
+      const fetchInvestments = investments?.status?.fetchInvestments || "idle";
+      return fetchPlans === "loading" || fetchInvestments === "loading"
+        ? "loading"
+        : fetchPlans === "failed" || fetchInvestments === "failed"
+          ? "failed"
+          : "idle";
+    }
+
+    return investments?.status?.[operation] || "idle";
+  },
 );
 
 export const selectInvestmentError = createSelector(
   [getInvestmentState, (_, operation) => operation],
-  (investments, operation) => investments?.error[operation],
+  (investments, operation) => {
+    if (!operation) {
+      return (
+        investments?.error?.fetchPlans ||
+        investments?.error?.fetchInvestments ||
+        null
+      );
+    }
+    return investments?.error?.[operation] || null;
+  },
 );
 
 export const selectInvestmentStatistics = createSelector(

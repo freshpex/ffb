@@ -4,39 +4,69 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
 } from "firebase/auth";
 import { auth } from "../../firebase";
+import { API_BASE_URL } from "../../utils/apiConfig";
 
 const AuthContext = createContext();
 const CURRENT_USER_KEY = "ffb_current_user";
 const AUTH_TOKEN_KEY = "ffb_auth_token";
-const apiUrl = import.meta.env.VITE_API_URL;
-1;
+const apiUrl = API_BASE_URL;
+
+const getStoredToken = () =>
+  sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY);
+
+const getStoredUserJson = () =>
+  sessionStorage.getItem(CURRENT_USER_KEY) || localStorage.getItem(CURRENT_USER_KEY);
+
 export function AuthContextProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem(AUTH_TOKEN_KEY));
+  const [token, setToken] = useState(() => getStoredToken());
 
   const saveCurrentUser = (userData) => {
     localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(userData));
+    sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(userData));
   };
 
   // Helper function to get current user data from localStorage
   const getCurrentUser = () => {
-    const userJson = localStorage.getItem(CURRENT_USER_KEY);
+    const userJson = getStoredUserJson();
     return userJson ? JSON.parse(userJson) : null;
   };
 
   // Helper function to save auth token
   const saveToken = (authToken) => {
     localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+    sessionStorage.setItem(AUTH_TOKEN_KEY, authToken);
     setToken(authToken);
+  };
+
+  const exchangeBackendSession = async (firebaseUser) => {
+    if (!firebaseUser) throw new Error("No active Firebase session");
+    const firebaseToken = await firebaseUser.getIdToken(true);
+    const response = await fetch(`${apiUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        firebaseToken,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to refresh your secure session");
+    }
+    saveToken(data.token);
+    setUserData(data.user);
+    saveCurrentUser(data.user);
+    return data;
   };
 
   // Register user
@@ -50,6 +80,7 @@ export function AuthContextProvider({ children }) {
     country,
     referralCode,
     additionalInfo = {},
+    emailVerificationToken,
   ) => {
     try {
       setAuthError(null);
@@ -73,6 +104,8 @@ export function AuthContextProvider({ children }) {
         body: JSON.stringify({
           uid: userCredential.user.uid,
           email,
+          firebaseToken,
+          emailVerificationToken,
           firstName,
           lastName,
           phoneNumber,
@@ -143,28 +176,7 @@ export function AuthContextProvider({ children }) {
       }
 
       // Then login with the backend
-      const loginResponse = await fetch(`${apiUrl}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          uid: userCredential.user.uid,
-          email: userCredential.user.email,
-        }),
-      });
-
-      if (!loginResponse.ok) {
-        const loginError = await loginResponse.json();
-        throw new Error(loginError.message || "Failed to login with backend");
-      }
-
-      const userData = await loginResponse.json();
-
-      // Save token and user data
-      saveToken(userData.token);
-      setUserData(userData.user);
-      saveCurrentUser(userData.user);
+      await exchangeBackendSession(userCredential.user);
 
       return userCredential;
     } catch (error) {
@@ -246,6 +258,8 @@ export function AuthContextProvider({ children }) {
     setUserData(null);
     localStorage.removeItem(CURRENT_USER_KEY);
     localStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(CURRENT_USER_KEY);
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
     setToken(null);
     return signOut(auth);
   };
@@ -254,8 +268,14 @@ export function AuthContextProvider({ children }) {
   const resetPassword = async (email) => {
     try {
       setAuthError(null);
-      await sendPasswordResetEmail(auth, email);
-      return true;
+      const response = await fetch(`${apiUrl}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Unable to send reset code");
+      return data;
     } catch (error) {
       console.error("Reset password error:", error);
       setAuthError(error.message);
@@ -263,25 +283,22 @@ export function AuthContextProvider({ children }) {
     }
   };
 
-  const getUserProfile = async () => {
+  const getUserProfile = async (tokenOverride) => {
     try {
-      if (!user) {
-        console.warn("Cannot fetch user profile: User is not logged in");
+      const activeToken = tokenOverride || token || getStoredToken();
 
-        if (token) {
-          const cachedUser = getCurrentUser();
-          if (cachedUser) {
-            setUserData(cachedUser);
-            return cachedUser;
-          }
+      if (!activeToken) {
+        const cachedUser = getCurrentUser();
+        if (cachedUser) {
+          setUserData(cachedUser);
+          return cachedUser;
         }
-
         return null;
       }
 
       const response = await fetch(`${apiUrl}/users/profile`, {
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${activeToken}`,
         },
       });
 
@@ -313,7 +330,7 @@ export function AuthContextProvider({ children }) {
 
   // Initialize with stored token
   useEffect(() => {
-    const storedToken = localStorage.getItem(AUTH_TOKEN_KEY);
+    const storedToken = getStoredToken();
     if (storedToken) {
       setToken(storedToken);
 
@@ -337,38 +354,39 @@ export function AuthContextProvider({ children }) {
             setUserData(cachedUser);
           }
 
-          const storedToken = localStorage.getItem(AUTH_TOKEN_KEY);
-          if (storedToken) {
-            setToken(storedToken);
-          } else {
-            const newToken =
-              "mock_token_" + Math.random().toString(36).substring(2, 15);
-            saveToken(newToken);
-          }
-
-          if (!userData || userData.uid !== currentUser.uid) {
-            await getUserProfile();
-          }
+          const session = await exchangeBackendSession(currentUser);
+          await getUserProfile(session.token);
         } catch (error) {
           console.error("Failed to process auth state change:", error);
         } finally {
           setLoading(false);
         }
       } else {
-        if (token) {
+        const storedToken = getStoredToken();
+        if (storedToken) {
+          setToken(storedToken);
+
           const cachedUser = getCurrentUser();
           if (cachedUser) {
             setUserData(cachedUser);
-          } else {
+          }
+
+          try {
+            await getUserProfile();
+          } catch (e) {
             localStorage.removeItem(CURRENT_USER_KEY);
             localStorage.removeItem(AUTH_TOKEN_KEY);
+            sessionStorage.removeItem(CURRENT_USER_KEY);
+            sessionStorage.removeItem(AUTH_TOKEN_KEY);
             setToken(null);
             setUserData(null);
+          } finally {
+            setLoading(false);
           }
-        } else {
-          setUserData(null);
+          return;
         }
 
+        setUserData(null);
         setLoading(false);
       }
     });
@@ -388,16 +406,6 @@ export function AuthContextProvider({ children }) {
   const isAdmin = () => {
     return userData?.role === "admin" || userData?.role === "superadmin";
   };
-
-  // Debug auth state
-  // useEffect(() => {
-  //   console.log("Auth state updated:", {
-  //     userExists: !!user,
-  //     userDataExists: !!userData,
-  //     hasToken: !!token,
-  //     isLoading: loading
-  //   });
-  // }, [user, userData, token, loading]);
 
   const value = {
     user,

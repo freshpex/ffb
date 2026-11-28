@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchInvestmentPlans,
+  fetchInvestmentStatistics,
   fetchUserInvestments,
   setSelectedPlan,
+  updateInvestmentForm,
   selectInvestmentStatus,
   selectInvestmentError,
   cancelInvestment,
@@ -12,6 +14,7 @@ import {
 import { selectUserBalance } from "../../../redux/slices/userSlice";
 import DashboardLayout from "../Layout/DashboardLayout";
 import InvestmentPlanCard from "./InvestmentPlanCard";
+import InvestmentPlanner from "./InvestmentPlanner";
 import InvestmentHistoryCard from "./InvestmentHistoryCard";
 import InvestmentModal from "./InvestmentModal";
 import InvestmentSuccessModal from "./InvestmentSuccessModal";
@@ -21,7 +24,6 @@ import {
   FaMoneyBillWave,
   FaChartLine,
   FaExclamationTriangle,
-  FaAngleRight,
   FaFilter,
   FaSortAmountDown,
   FaSortAmountUp,
@@ -35,27 +37,40 @@ import {
   selectActiveInvestments,
   selectHistoryInvestments,
   selectInvestmentStatistics,
-  allTheOnes,
 } from "../../../redux/slices/investmentSlice";
 
 const InvestmentPlans = () => {
   const dispatch = useDispatch();
   const plans = useSelector(selectInvestmentPlans);
   const activeInvestments = useSelector(selectActiveInvestments);
-  console.log("activeInvestments", activeInvestments);
   const historyInvestments = useSelector(selectHistoryInvestments);
-  console.log("History", historyInvestments);
-  const all = useSelector(allTheOnes);
-  console.log("All", all);
-  const status = useSelector(selectInvestmentStatus);
-  const error = useSelector(selectInvestmentError);
+  const plansStatus = useSelector((state) =>
+    selectInvestmentStatus(state, "fetchPlans"),
+  );
+  const investmentsStatus = useSelector((state) =>
+    selectInvestmentStatus(state, "fetchInvestments"),
+  );
+  const status =
+    plansStatus === "loading" || investmentsStatus === "loading"
+      ? "loading"
+      : plansStatus === "failed" || investmentsStatus === "failed"
+        ? "failed"
+        : "idle";
+
+  const plansError = useSelector((state) =>
+    selectInvestmentError(state, "fetchPlans"),
+  );
+  const investmentsError = useSelector((state) =>
+    selectInvestmentError(state, "fetchInvestments"),
+  );
+  const error = plansError || investmentsError;
   const stats = useSelector(selectInvestmentStatistics);
   const balance = useSelector(selectUserBalance);
 
   const [showInvestModal, setShowInvestModal] = useState(false);
   const [selectedPlanForModal, setSelectedPlanForModal] = useState(null);
   const [activeTab, setActiveTab] = useState("plans");
-  const [sortField, setSortField] = useState("name");
+  const [sortField, setSortField] = useState("minAmount");
   const [sortDirection, setSortDirection] = useState("asc");
   const [riskFilter, setRiskFilter] = useState("all");
   const [durationFilter, setDurationFilter] = useState("all");
@@ -63,25 +78,22 @@ const InvestmentPlans = () => {
   useEffect(() => {
     dispatch(fetchInvestmentPlans());
     dispatch(fetchUserInvestments());
+    dispatch(fetchInvestmentStatistics());
   }, [dispatch]);
 
-  const handlePlanClick = (plan) => {
+  const handlePlanClick = (plan, amount = plan.minAmount) => {
+    if (plan?.isActive === false) {
+      return;
+    }
     setSelectedPlanForModal(plan);
+    dispatch(setSelectedPlan(plan));
+    dispatch(updateInvestmentForm({ amount: String(amount), planId: plan.id }));
     setShowInvestModal(true);
   };
 
   const handleCloseInvestModal = () => {
     setShowInvestModal(false);
     setSelectedPlanForModal(null);
-  };
-
-  const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDirection("asc");
-    }
   };
 
   const handleCancelInvestment = async (investmentId) => {
@@ -117,7 +129,9 @@ const InvestmentPlans = () => {
   const filteredAndSortedPlans = [...plans]
     .filter((plan) => {
       if (riskFilter === "all") return true;
-      return plan.riskLevel.toLowerCase() === riskFilter.toLowerCase();
+      // Safe check for riskLevel - use plan.id as fallback
+      const riskLevel = plan.riskLevel || plan.id || "low";
+      return riskLevel.toLowerCase() === riskFilter.toLowerCase();
     })
     .filter((plan) => {
       if (durationFilter === "all") return true;
@@ -157,13 +171,17 @@ const InvestmentPlans = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4">
+      <div className="workspace-page">
         <h1 className="text-2xl font-bold mb-6 text-gray-100">
           Investment Plans
         </h1>
+        <p className="text-gray-400 mb-6">
+          Find a plan for your amount and time horizon. Compare the terms before
+          choosing.
+        </p>
 
         {/* Statistics Dashboard */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="investment-metrics grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-gray-800 rounded-lg p-4 shadow">
             <div className="flex items-center">
               <div className="bg-primary-900/30 p-3 rounded-full mr-4">
@@ -198,9 +216,12 @@ const InvestmentPlans = () => {
                 <FaPercent className="text-blue-500" size={20} />
               </div>
               <div>
-                <p className="text-gray-400 text-sm">Average ROI</p>
+                <p className="text-gray-400 text-sm">Portfolio ROI</p>
                 <p className="text-xl font-bold text-blue-500">
-                  {stats.averageROI?.toFixed(1)}%
+                  {Number(
+                    stats.profitLossPercentage ?? stats.averageROI ?? 0,
+                  ).toFixed(1)}
+                  %
                 </p>
               </div>
             </div>
@@ -260,12 +281,25 @@ const InvestmentPlans = () => {
             {/* Investment Plans Tab */}
             {activeTab === "plans" && (
               <div className="mt-6">
+                <InvestmentPlanner plans={plans} onChoose={handlePlanClick} />
+                {plans.some((plan) => plan.isActive === false) && (
+                  <div className="mb-6 rounded-lg border border-yellow-500/40 bg-yellow-900/20 p-4 text-sm text-yellow-200">
+                    <p className="font-semibold text-yellow-100">
+                      Some plans are temporarily unavailable.
+                    </p>
+                    <p className="mt-1 text-yellow-200">
+                      Paused plans cannot accept new investments. Review each
+                      plan’s status and terms below.
+                    </p>
+                  </div>
+                )}
                 {/* Filters and Sorting */}
-                <div className="flex flex-col md:flex-row justify-between mb-6 gap-3">
-                  <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex flex-col xl:flex-row justify-between mb-6 gap-3">
+                  <div className="flex flex-col sm:flex-row flex-wrap gap-3 min-w-0">
                     <div className="flex items-center bg-gray-800 rounded-lg px-3 py-2">
                       <FaFilter className="text-gray-400 mr-2" />
                       <select
+                        aria-label="Filter by risk level"
                         className="bg-transparent text-gray-300 focus:outline-none"
                         value={riskFilter}
                         onChange={(e) => setRiskFilter(e.target.value)}
@@ -281,6 +315,7 @@ const InvestmentPlans = () => {
                     <div className="flex items-center bg-gray-800 rounded-lg px-3 py-2">
                       <FaCalendarAlt className="text-gray-400 mr-2" />
                       <select
+                        aria-label="Filter by duration"
                         className="bg-transparent text-gray-300 focus:outline-none"
                         value={durationFilter}
                         onChange={(e) => setDurationFilter(e.target.value)}
@@ -300,15 +335,36 @@ const InvestmentPlans = () => {
                       <FaSortAmountDown className="text-gray-400 mr-2" />
                     )}
                     <select
-                      className="bg-transparent text-gray-300 focus:outline-none"
+                      aria-label="Sort investment plans"
+                      className="min-w-0 w-full bg-transparent text-gray-300 focus:outline-none"
                       value={sortField}
-                      onChange={(e) => handleSort(e.target.value)}
+                      onChange={(e) => setSortField(e.target.value)}
                     >
                       <option value="name">Sort by Name</option>
                       <option value="roi">Sort by ROI</option>
                       <option value="duration">Sort by Duration</option>
                       <option value="minAmount">Sort by Minimum Amount</option>
                     </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSortDirection(
+                          sortDirection === "asc" ? "desc" : "asc",
+                        )
+                      }
+                      aria-label={
+                        sortDirection === "asc"
+                          ? "Sort descending"
+                          : "Sort ascending"
+                      }
+                      className="ml-3 p-2 text-primary-300"
+                    >
+                      {sortDirection === "asc" ? (
+                        <FaSortAmountUp />
+                      ) : (
+                        <FaSortAmountDown />
+                      )}
+                    </button>
                   </div>
                 </div>
 

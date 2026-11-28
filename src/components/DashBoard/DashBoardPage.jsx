@@ -4,6 +4,8 @@ import {
   fetchDashboardData,
   fetchFinancialHighlights,
   fetchMarketPulse,
+  fetchMarketNews,
+  fetchPriceAlerts,
   selectDashboardStatus,
   selectDashboardError,
 } from "../../redux/slices/dashboardSlice";
@@ -19,6 +21,7 @@ import PriceAlerts from "./PriceAlerts";
 import QuickActions from "./QuickActions";
 import NotificationsPanel from "./Layout/NotificationsPanel";
 import AssetCards from "../trading/AssetCards";
+import SeasonBanner from "./SeasonBanner";
 
 const DashBoardPage = () => {
   const dispatch = useDispatch();
@@ -44,11 +47,14 @@ const DashBoardPage = () => {
     // Fetch additional data that isn't part of the main dashboard endpoint
     dispatch(fetchFinancialHighlights());
     dispatch(fetchMarketPulse());
+    dispatch(fetchMarketNews({ limit: 5 }));
+    dispatch(fetchPriceAlerts());
 
     // Set up periodic refresh (every 60 seconds)
     const refreshInterval = setInterval(() => {
       dispatch(fetchDashboardData());
       dispatch(fetchMarketPulse());
+      dispatch(fetchMarketNews({ limit: 5 }));
     }, 60000);
 
     return () => clearInterval(refreshInterval);
@@ -57,6 +63,12 @@ const DashBoardPage = () => {
   return (
     <DashboardLayout>
       <div className="p-4 sm:p-6">
+        <div className="page-heading">
+          <span className="eyebrow">Your financial overview</span>
+          <h1>Welcome to your dashboard.</h1>
+          <p>Your balances, investments and next steps in one place.</p>
+        </div>
+        <SeasonBanner />
         {dashboardError && (
           <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6">
             <p>Error loading dashboard data: {dashboardError}</p>

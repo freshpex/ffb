@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import {
   FaEye,
   FaEyeSlash,
@@ -59,14 +60,23 @@ const AccountSummary = () => {
   }
 
   // Add proper null/undefined checks using optional chaining and default values
-  const accountNumber = userProfile?.accountNumber || "XXXX-XXXX-XXXX";
+  const accountNumber = userProfile?.accountNumber || "Not Assigned";
   const userName = userProfile?.firstName
     ? `${userProfile.firstName} ${userProfile.lastName || ""}`.trim()
     : "User";
   const accountType = accountSummary?.accountType || "Standard";
 
   // Get balance information with proper fallbacks
-  const availableBalance = accountSummary?.availableBalance || 0;
+  const profileBalance =
+    userProfile?.accountBalance ??
+    userProfile?.balance ??
+    userProfile?.availableBalance;
+  const summaryBalance =
+    accountSummary?.availableBalance ?? accountSummary?.balance;
+  const availableBalance =
+    dashboardStatus === "succeeded" && summaryBalance != null
+      ? summaryBalance
+      : (profileBalance ?? summaryBalance ?? 0);
   const totalInvestments = accountSummary?.totalInvestments || 0;
   const totalAssets =
     accountSummary?.totalAssets || availableBalance + totalInvestments;
@@ -76,6 +86,9 @@ const AccountSummary = () => {
   const totalDeposits = accountSummary?.totalDeposits || 0;
   const totalWithdrawals = accountSummary?.totalWithdrawals || 0;
   const trades = accountActivity?.trades || 0;
+
+  const bonusBalance =
+    accountSummary?.bonusBalance ?? userProfile?.bonusBalance ?? 0;
 
   // Determine currency
   const currency = accountSummary?.currency || "USD";
@@ -87,13 +100,21 @@ const AccountSummary = () => {
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setShowBalance(!showBalance)}
+            aria-label={
+              showBalance ? "Hide account balances" : "Show account balances"
+            }
+            aria-pressed={!showBalance}
             className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white"
           >
             {showBalance ? <FaEyeSlash /> : <FaEye />}
           </button>
-          <button className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white">
+          <Link
+            to="/resources/faqs"
+            aria-label="Help with account balances"
+            className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white"
+          >
             <FaQuestionCircle />
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -149,7 +170,7 @@ const AccountSummary = () => {
       </div>
 
       {/* Activity Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-gray-700 rounded-lg p-4 flex items-center">
           <div className="bg-green-600/20 p-3 rounded-lg mr-3">
             <FaArrowDown className="text-green-500" />
@@ -185,6 +206,19 @@ const AccountSummary = () => {
             <p className="text-white font-semibold">
               {currency}
               {(accountSummary?.projectedEarnings || 0).toLocaleString()}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-gray-700 rounded-lg p-4 flex items-center">
+          <div className="bg-purple-600/20 p-3 rounded-lg mr-3">
+            <FaWallet className="text-purple-300" />
+          </div>
+          <div>
+            <p className="text-gray-400 text-xs">Bonus Balance</p>
+            <p className="text-white font-semibold">
+              {currency}
+              {Number(bonusBalance || 0).toLocaleString()}
             </p>
           </div>
         </div>

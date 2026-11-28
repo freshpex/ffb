@@ -1,15 +1,18 @@
 import PropTypes from "prop-types";
-import { motion } from "framer-motion";
 
 const Tabs = ({ tabs, activeTab, onTabChange }) => {
   return (
-    <div className="flex flex-wrap border-b border-gray-700 overflow-x-auto">
+    <div
+      className="flex flex-nowrap border-b border-gray-700 overflow-x-auto"
+      aria-label="Sections"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
+          aria-pressed={activeTab === tab.id}
           className={`relative px-4 sm:px-6 py-2 flex items-center whitespace-nowrap text-sm sm:text-base ${
             activeTab === tab.id
-              ? "text-primary-500"
+              ? "text-primary-300"
               : "text-gray-400 hover:text-gray-200"
           }`}
           onClick={() => onTabChange(tab.id)}
@@ -32,10 +35,9 @@ const Tabs = ({ tabs, activeTab, onTabChange }) => {
           </div>
 
           {activeTab === tab.id && (
-            <motion.div
+            <span
               className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-500"
-              layoutId="tabIndicator"
-              initial={false}
+              aria-hidden="true"
             />
           )}
         </button>

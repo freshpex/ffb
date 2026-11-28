@@ -1,8 +1,12 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { createSelector } from "reselect";
+import { API_BASE_URL } from "../../utils/apiConfig";
 
 // API base URL
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const API_URL = API_BASE_URL;
+
+const getStoredAuthToken = () =>
+  sessionStorage.getItem("ffb_auth_token") || localStorage.getItem("ffb_auth_token");
 
 // Helper function to handle API errors
 const handleApiError = async (response) => {
@@ -18,7 +22,7 @@ export const fetchDashboardData = createAsyncThunk(
   "dashboard/fetchDashboardData",
   async (_, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -32,8 +36,6 @@ export const fetchDashboardData = createAsyncThunk(
       });
 
       const data = await handleApiError(response);
-
-      console.log("Dashboard Response:", data);
       return data.data;
     } catch (error) {
       return rejectWithValue(error.message || "Failed to fetch dashboard data");
@@ -46,7 +48,7 @@ export const fetchAccountSummary = createAsyncThunk(
   "dashboard/fetchAccountSummary",
   async (_, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -60,7 +62,9 @@ export const fetchAccountSummary = createAsyncThunk(
       });
 
       const data = await handleApiError(response);
-      return data;
+      // Dashboard endpoints return their payload in `data`. Keep the slice
+      // shape consistent with the fields consumed by dashboard components.
+      return data.data ?? data;
     } catch (error) {
       return rejectWithValue(
         error.message || "Failed to fetch account summary",
@@ -76,7 +80,7 @@ export const fetchRecentTransactions = createAsyncThunk(
     try {
       const { limit = 5 } = params;
 
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -112,7 +116,7 @@ export const fetchFinancialHighlights = createAsyncThunk(
   "dashboard/fetchFinancialHighlights",
   async (_, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -143,7 +147,7 @@ export const fetchMarketPulse = createAsyncThunk(
   "dashboard/fetchMarketPulse",
   async (_, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -192,7 +196,7 @@ export const fetchPriceAlerts = createAsyncThunk(
     try {
       const { page = 1, limit = 10, active } = params;
 
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -224,7 +228,7 @@ export const createPriceAlert = createAsyncThunk(
   "dashboard/createPriceAlert",
   async (alertData, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -241,7 +245,6 @@ export const createPriceAlert = createAsyncThunk(
 
       const data = await handleApiError(response);
 
-      console.log("Create Alerts Response:", data);
       return data.data;
     } catch (error) {
       return rejectWithValue(error.message || "Failed to create price alert");
@@ -256,14 +259,14 @@ export const updatePriceAlert = createAsyncThunk(
   "dashboard/updatePriceAlert",
   async ({ id, ...updates }, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
       }
 
       const response = await fetch(`${API_URL}/price-alerts/${id}`, {
-        method: "PUT",
+        method: "PATCH",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -284,7 +287,7 @@ export const deletePriceAlert = createAsyncThunk(
   "dashboard/deletePriceAlert",
   async (id, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem("ffb_auth_token");
+      const token = getStoredAuthToken();
 
       if (!token) {
         return rejectWithValue("Authentication required");
@@ -391,15 +394,7 @@ const initialState = {
     lastUpdated: null,
   },
   marketNews: [],
-  priceAlerts: {
-    data: [],
-    pagination: {
-      total: 0,
-      page: 1,
-      limit: 10,
-      pages: 0,
-    },
-  },
+  priceAlerts: [],
   status: {
     dashboard: "idle",
     accountSummary: "idle",
@@ -456,11 +451,15 @@ const dashboardSlice = createSlice({
       })
       .addCase(fetchDashboardData.fulfilled, (state, action) => {
         state.status.dashboard = "succeeded";
+        state.accountSummary = action.payload.accountSummary || state.accountSummary;
         state.recentTransactions = action.payload.recentTransactions;
         state.investmentSummary = action.payload.investmentSummary;
         state.accountActivity = action.payload.accountActivity;
         state.accountBalanceHistory = action.payload.accountBalanceHistory;
-        state.marketNews = action.payload.recentNews;
+        state.priceAlerts = Array.isArray(action.payload.priceAlerts)
+          ? action.payload.priceAlerts
+          : state.priceAlerts;
+        state.marketNews = action.payload.latestNews || action.payload.recentNews || [];
 
         state.error.dashboard = null;
       })
@@ -559,10 +558,7 @@ const dashboardSlice = createSlice({
       })
       .addCase(createPriceAlert.fulfilled, (state, action) => {
         state.actionStatus = "succeeded";
-        if (!state.priceAlerts.data) {
-          state.priceAlerts.data = [];
-        }
-        state.priceAlerts.data.unshift(action.payload);
+        state.priceAlerts.unshift(action.payload);
         state.error.priceAlerts = null;
       })
       .addCase(createPriceAlert.rejected, (state, action) => {
@@ -576,11 +572,11 @@ const dashboardSlice = createSlice({
       })
       .addCase(updatePriceAlert.fulfilled, (state, action) => {
         state.actionStatus = "succeeded";
-        const index = state.priceAlerts.data.findIndex(
+        const index = state.priceAlerts.findIndex(
           (alert) => alert._id === action.payload._id,
         );
         if (index !== -1) {
-          state.priceAlerts.data[index] = action.payload;
+          state.priceAlerts[index] = action.payload;
         }
         state.error.priceAlerts = null;
       })
@@ -697,7 +693,7 @@ export const selectAccountBalance = createSelector(
 
 export const selectDashboardComponentStatus = createSelector(
   [getDashboardState, (_, component) => component],
-  (dashboard, component) => dashboard.componentStatus?.[component] || "idle",
+  (dashboard, component) => dashboard.status?.[component] || "idle",
 );
 
 export const selectTransactionCount = createSelector(
@@ -817,7 +813,7 @@ export const selectProfitLossPercentage = createSelector(
 
 export const selectPriceAlertById = createSelector(
   [getPriceAlerts, (_, id) => id],
-  (alerts, id) => alerts?.data?.find((alert) => alert.id === id) || null,
+  (alerts, id) => alerts?.find((alert) => alert._id === id) || null,
 );
 
 export const selectPriceAlertsStatus = createSelector(

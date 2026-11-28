@@ -1,13 +1,25 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaBars, FaTimes, FaSun, FaMoon } from "react-icons/fa";
 import { useDarkMode } from "../../context/DarkModeContext";
+import brandIcon from "../../assets/images/android-chrome-192x192.png";
 
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const { darkMode, toggleDarkMode } = useDarkMode();
+  const location = useLocation();
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    const close = (event) => {
+      if (event.key === "Escape") setIsMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -29,7 +41,11 @@ const Header = () => {
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
         <Link to="/" className="flex items-center">
           <div className="flex items-center gap-2">
-            <img src="/favicon.ico" alt="Logo" className="h-10 w-auto" />
+            <img
+              src={brandIcon}
+              alt="Fidelity First Brokers"
+              className="h-10 w-auto"
+            />
             <div>
               <h1
                 className={`${darkMode ? "text-white" : "text-gray-900"} text-xl font-bold`}
@@ -41,7 +57,7 @@ const Header = () => {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center space-x-8">
+        <nav className="hidden lg:flex items-center space-x-8">
           <Link
             to="/"
             className={`${darkMode ? "text-white hover:text-primary-500" : "text-gray-800 hover:text-primary-600"} transition-colors font-medium`}
@@ -99,7 +115,7 @@ const Header = () => {
         </nav>
 
         {/* Mobile Navigation Button & Dark Mode Toggle */}
-        <div className="md:hidden flex items-center space-x-4">
+        <div className="lg:hidden flex items-center space-x-4">
           <button
             onClick={toggleDarkMode}
             className={`p-2 rounded-full ${darkMode ? "bg-gray-800 text-yellow-400" : "bg-gray-100 text-gray-700"} transition-colors`}
@@ -111,6 +127,10 @@ const Header = () => {
           <button
             className={`${darkMode ? "text-white" : "text-gray-800"} p-2`}
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label={
+              isMobileMenuOpen ? "Close navigation" : "Open navigation"
+            }
+            aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? <FaTimes size={24} /> : <FaBars size={24} />}
           </button>
@@ -125,7 +145,7 @@ const Header = () => {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.3 }}
-            className={`md:hidden ${darkMode ? "bg-gray-900/95" : "bg-white/95"} backdrop-blur-md`}
+            className={`lg:hidden ${darkMode ? "bg-gray-900/95" : "bg-white/95"} backdrop-blur-md`}
           >
             <div className="container mx-auto px-4 py-4 flex flex-col space-y-4">
               <Link

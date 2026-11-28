@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import useDialogFocus from "../../../hooks/useDialogFocus";
+import brandIcon from "../../../assets/images/android-chrome-192x192.png";
 import { Link, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -20,12 +22,14 @@ import {
   FaQuestionCircle,
   FaTachometerAlt,
   FaTasks,
+  FaStore,
 } from "react-icons/fa";
 import { toggleSidebar } from "../../../redux/slices/layoutSlice";
 import {
   selectUserProfile,
   selectUserName,
   selectUserBalance,
+  selectUserBonusBalance,
   fetchUserProfile,
   selectUserLoading,
   selectUserEmail,
@@ -43,13 +47,13 @@ const navigationGroups = [
         label: "Dashboard",
         icon: <FaTachometerAlt />,
         path: "/login/dashboardpage",
-        badge: "New",
       },
       {
         id: "invest",
         label: "Invest",
         icon: <FaChartLine />,
         path: "/login/investmentplans",
+        badge: "Plans",
       },
     ],
   },
@@ -102,6 +106,19 @@ const navigationGroups = [
     label: "Other",
     items: [
       {
+        id: "season",
+        label: "My Goals & Season",
+        icon: <FaTasks />,
+        path: "/login/season",
+      },
+      {
+        id: "shop",
+        label: "Shop",
+        icon: <FaStore />,
+        path: "/login/shop",
+        badge: "New",
+      },
+      {
         id: "education",
         label: "Education",
         icon: <FaBookOpen />,
@@ -137,6 +154,7 @@ const DashboardSidebar = ({ isMobile }) => {
   const userProfile = useSelector(selectUserProfile);
   const userName = useSelector(selectUserName);
   const userBalance = useSelector(selectUserBalance);
+  const userBonusBalance = useSelector(selectUserBonusBalance);
   const user = useSelector((state) => state.user.profile);
   const userEmail = useSelector(selectUserEmail);
   const isLoading = useSelector(selectUserLoading);
@@ -145,6 +163,8 @@ const DashboardSidebar = ({ isMobile }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredItems, setFilteredItems] = useState([]);
   const [showSearch, setShowSearch] = useState(false);
+  const sidebarRef = useRef(null);
+  useDialogFocus(sidebarRef, isMobile, () => dispatch(toggleSidebar(false)));
 
   // Initialize expanded groups
   useEffect(() => {
@@ -243,14 +263,12 @@ const DashboardSidebar = ({ isMobile }) => {
     }
   };
 
-  useEffect(() => {
-    if (!user) {
-      dispatch(fetchUserProfile());
-    }
-  }, [dispatch, user]);
-
   return (
     <motion.aside
+      ref={sidebarRef}
+      role={isMobile ? "dialog" : undefined}
+      aria-modal={isMobile ? true : undefined}
+      aria-label="Account navigation"
       initial={{ x: -280 }}
       animate={{ x: 0 }}
       exit={{ x: -280 }}
@@ -261,8 +279,8 @@ const DashboardSidebar = ({ isMobile }) => {
       <div className="flex-shrink-0 px-4 py-3 flex items-center justify-between border-b border-gray-700">
         <Link to="/login/dashboardpage" className="flex items-center">
           <img
-            src="/favicon.ico"
-            alt="Fidelity First Bank"
+            src={brandIcon}
+            alt="Fidelity First Brokers"
             className="h-8 w-8 mr-2"
           />
           <div>
@@ -287,10 +305,20 @@ const DashboardSidebar = ({ isMobile }) => {
           <div className="h-10 w-10 rounded-full bg-gradient-to-r from-primary-600 to-primary-400 flex items-center justify-center text-white font-bold">
             {userName?.charAt(0) || "U"}
           </div>
-          <div className="overflow-hidden">
-            <h3 className="text-sm font-medium text-white truncate">
-              {userName || "User Name"}
-            </h3>
+          <div className="overflow-hidden flex-1">
+            <div className="flex items-center space-x-1">
+              <h3 className="text-sm font-medium text-white truncate">
+                {userName || "User Name"}
+              </h3>
+              {user?.kycVerified && (
+                <span
+                  className="inline-flex items-center px-1.5 py-0.5 rounded text-xs bg-green-500/20 text-green-400 border border-green-500/50"
+                  title="Verified Account"
+                >
+                  ✓
+                </span>
+              )}
+            </div>
             <p className="text-xs text-gray-400 truncate">
               {user && user.email}
             </p>
@@ -300,11 +328,21 @@ const DashboardSidebar = ({ isMobile }) => {
         <div className="mt-3 bg-gray-700/50 rounded-lg p-2">
           <div className="flex justify-between items-center mb-1">
             <span className="text-xs text-gray-400">Account Balance</span>
-            <span className="text-xs text-gray-400">+3.5%</span>
           </div>
           <div className="text-white font-bold">
             $
             {`${userBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+          </div>
+        </div>
+
+        <div className="mt-2 bg-gray-700/30 rounded-lg p-2">
+          <div className="flex justify-between items-center mb-1">
+            <span className="text-xs text-gray-400">Bonus Balance</span>
+            <span className="text-xs text-gray-400">Rewards</span>
+          </div>
+          <div className="text-primary-200 font-bold">
+            $
+            {`${userBonusBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           </div>
         </div>
       </div>

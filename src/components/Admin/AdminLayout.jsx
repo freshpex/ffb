@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
   checkAdminAuth,
@@ -7,13 +7,30 @@ import {
 } from "../../redux/slices/adminAuthSlice";
 import AdminSidebar from "./AdminSidebar";
 import AdminHeader from "./AdminHeader";
+import { useDarkMode } from "../../context/DarkModeContext";
+import MobileNavigation from "../common/MobileNavigation";
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarMinimized, setSidebarMinimized] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+  const { darkMode, setDarkMode } = useDarkMode();
   const dispatch = useDispatch();
   const isAuthenticated = useSelector(selectIsAdminAuthenticated);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const close = (event) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [sidebarOpen]);
 
   useEffect(() => {
     const verifyAdminToken = async () => {
@@ -31,12 +48,17 @@ const AdminLayout = () => {
     verifyAdminToken();
   }, [dispatch, isAuthenticated, navigate]);
 
+  useEffect(() => {
+    if (!darkMode) {
+      setDarkMode(true);
+    }
+  }, [darkMode, setDarkMode]);
+
   // Close sidebar on mobile when screen size changes
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth < 1024) {
-        setSidebarOpen(false);
-      }
+      setIsMobile(window.innerWidth < 1024);
+      setSidebarOpen(false);
     };
 
     window.addEventListener("resize", handleResize);
@@ -52,10 +74,13 @@ const AdminLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-900">
+    <div className="admin-shell dark min-h-screen bg-gray-950 text-gray-100">
+      <a href="#admin-content" className="skip-link">
+        Skip to content
+      </a>
       <AdminSidebar
         isOpen={sidebarOpen}
-        isMinimized={sidebarMinimized}
+        isMinimized={!isMobile && sidebarMinimized}
         toggleSidebar={toggleSidebar}
       />
       <div
@@ -64,17 +89,20 @@ const AdminLayout = () => {
         } flex flex-col flex-1`}
       >
         <AdminHeader toggleSidebar={toggleSidebar} />
-        <main className="flex-1 p-4 md:p-6 mp-16 lg:mb-0">
-          <div className="container mx-auto">
-            <h1 className="text-2xl font-semibold text-gray-800 dark:text-white">
-              Admin Dashboard
-            </h1>
-            <p className="mt-2 text-gray-600 dark:text-gray-400">
-              Manage your application settings and users.
-            </p>
-          </div>
+        <main
+          id="admin-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 p-4 md:p-6 lg:mb-0"
+        >
+          <p className="admin-page-label">
+            Fidelity First Brokers / Admin workspace
+          </p>
           <Outlet />
         </main>
+        <MobileNavigation
+          admin
+          onMenu={() => setSidebarOpen((open) => !open)}
+        />
       </div>
     </div>
   );

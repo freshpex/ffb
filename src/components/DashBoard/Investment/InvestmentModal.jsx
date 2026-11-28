@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import useDialogFocus from "../../../hooks/useDialogFocus";
 import { useDispatch, useSelector } from "react-redux";
 import PropTypes from "prop-types";
 import {
@@ -17,12 +18,19 @@ import {
   FaExclamationCircle,
 } from "react-icons/fa";
 import Loader from "../../common/Loader";
+import { formatExpectedReturn } from "../../../utils/investmentReturns";
 
 const InvestmentModal = ({ plan, onClose, userBalance }) => {
   const dispatch = useDispatch();
   const form = useSelector(selectInvestmentForm);
-  const status = useSelector(selectInvestmentStatus);
+  const status = useSelector((state) =>
+    selectInvestmentStatus(state, "investmentOperation"),
+  );
   const [errors, setErrors] = useState({});
+  const dialog = useRef(null);
+  useDialogFocus(dialog, true, () => {
+    if (status !== "loading") onClose();
+  });
 
   const handleAmountChange = (e) => {
     const value = e.target.value;
@@ -54,11 +62,6 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const calculateReturns = () => {
-    const amount = parseFloat(form.amount) || 0;
-    return ((amount * plan.roi) / 100).toFixed(2);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -70,17 +73,28 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
           planId: plan.id,
           amount: parseFloat(form.amount),
         }),
-      );
+      ).unwrap();
 
       onClose();
     } catch (error) {
       console.error("Investment failed:", error);
+      setErrors({
+        submit:
+          typeof error === "string"
+            ? error
+            : "Your investment could not be completed. Please try again.",
+      });
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-75 flex items-center justify-center p-4">
-      <div className="relative w-full max-w-lg mx-auto">
+    <div
+      className="investment-dialog fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-75 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Invest in ${plan.name}`}
+    >
+      <div ref={dialog} className="relative w-full max-w-lg mx-auto">
         <div className="bg-gray-800 rounded-lg shadow-xl overflow-hidden">
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
@@ -89,6 +103,9 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
               </h2>
               <button
                 onClick={onClose}
+                type="button"
+                aria-label="Close investment details"
+                disabled={status === "loading"}
                 className="text-gray-400 hover:text-white transition-colors"
               >
                 <FaTimes size={20} />
@@ -101,9 +118,11 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                   <div>
                     <p className="text-gray-400 text-xs mb-1 flex items-center">
                       <FaPercent className="mr-1" size={10} />
-                      RETURN
+                      ROI
                     </p>
-                    <p className="text-primary-500 font-bold">{plan.roi}%</p>
+                    <p className="text-primary-500 font-bold">
+                      {formatExpectedReturn(plan.minAmount, plan)}
+                    </p>
                   </div>
                   <div>
                     <p className="text-gray-400 text-xs mb-1 flex items-center">
@@ -129,6 +148,11 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                     DESCRIPTION
                   </p>
                   <p className="text-gray-200 text-sm">{plan.description}</p>
+                  {plan.statement && (
+                    <p className="mt-3 border-l-2 border-amber-500 pl-3 text-amber-100 text-sm whitespace-pre-wrap">
+                      {plan.statement}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -190,7 +214,7 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                 <div className="flex justify-between text-gray-300 mt-2">
                   <span>Expected Return:</span>
                   <span className="font-medium text-green-500">
-                    +${calculateReturns()}
+                    +{formatExpectedReturn(form.amount, plan)}
                   </span>
                 </div>
                 <div className="flex justify-between text-gray-300 mt-2">
@@ -220,6 +244,11 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                 </div>
               </div>
 
+              {errors.submit && (
+                <p className="status-message error" role="alert">
+                  {errors.submit}
+                </p>
+              )}
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -264,7 +293,11 @@ InvestmentModal.propTypes = {
     minAmount: PropTypes.number.isRequired,
     maxAmount: PropTypes.number,
     roi: PropTypes.number.isRequired,
+    roiAmount: PropTypes.number,
+    baseAmount: PropTypes.number,
+    returnRate: PropTypes.number,
     duration: PropTypes.number.isRequired,
+    statement: PropTypes.string,
   }).isRequired,
   onClose: PropTypes.func.isRequired,
   userBalance: PropTypes.number.isRequired,

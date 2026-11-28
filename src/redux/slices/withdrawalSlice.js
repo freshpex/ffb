@@ -4,6 +4,7 @@ import {
   createSelector,
 } from "@reduxjs/toolkit";
 import apiClient from "../../services/apiService";
+import { getFriendlyApiErrorMessage } from "../../utils/apiErrorMessages";
 
 // Initial state structure
 const initialState = {
@@ -23,6 +24,7 @@ const initialState = {
   },
   status: "idle", // 'idle' | 'loading' | 'succeeded' | 'failed'
   error: null,
+  errorType: null,
   pendingWithdrawals: [],
   withdrawalHistory: [],
   pagination: {
@@ -54,8 +56,12 @@ export const submitWithdrawal = createAsyncThunk(
       } else if (withdrawalData.method === "paypal") {
         formattedData.paypalEmail = withdrawalData.paypalEmail;
       }
-
-      console.log("Sending withdrawal data:", formattedData);
+      if (withdrawalData.withdrawalPin) {
+        formattedData.withdrawalPin = withdrawalData.withdrawalPin;
+      }
+      if (withdrawalData.otpCode) {
+        formattedData.otpCode = withdrawalData.otpCode;
+      }
       const response = await apiClient.post("/withdrawals", formattedData);
       return response.data;
     } catch (error) {
@@ -63,9 +69,64 @@ export const submitWithdrawal = createAsyncThunk(
         "Withdrawal submission error:",
         error.response?.data || error.message,
       );
-      return rejectWithValue(
-        error.response?.data?.message || "Failed to process withdrawal",
+      const apiErr = error?.response?.data?.error;
+      return rejectWithValue({
+        message: getFriendlyApiErrorMessage(
+          apiErr || error?.response?.data || error,
+          "Failed to process withdrawal",
+        ),
+        type: apiErr?.type || error?.response?.data?.type,
+      });
+    }
+  },
+);
+
+export const requestWithdrawalOtp = createAsyncThunk(
+  "withdrawal/requestWithdrawalOtp",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post("/withdrawals/request-otp");
+      return response.data;
+    } catch (error) {
+      const apiErr = error?.response?.data?.error;
+      return rejectWithValue({
+        message: getFriendlyApiErrorMessage(
+          apiErr || error?.response?.data || error,
+          "Failed to send OTP",
+        ),
+        type: apiErr?.type || error?.response?.data?.type,
+      });
+    }
+  },
+);
+
+export const submitInternalTransfer = createAsyncThunk(
+  "withdrawal/submitInternalTransfer",
+  async (
+    { toAccountNumber, amount, description } = {},
+    { rejectWithValue },
+  ) => {
+    try {
+      const payload = {
+        toAccountNumber,
+        amount: parseFloat(amount),
+        ...(description ? { description } : {}),
+      };
+      const response = await apiClient.post("/withdrawals/transfer", payload);
+      return response.data;
+    } catch (error) {
+      console.error(
+        "Internal transfer error:",
+        error.response?.data || error.message,
       );
+      const apiErr = error?.response?.data?.error;
+      return rejectWithValue({
+        message: getFriendlyApiErrorMessage(
+          apiErr || error?.response?.data || error,
+          "Failed to transfer funds",
+        ),
+        type: apiErr?.type || error?.response?.data?.type,
+      });
     }
   },
 );
@@ -119,6 +180,11 @@ const withdrawalSlice = createSlice({
     setCurrentPage: (state, action) => {
       state.pagination.currentPage = action.payload;
     },
+
+    clearError: (state) => {
+      state.error = null;
+      state.errorType = null;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -126,6 +192,7 @@ const withdrawalSlice = createSlice({
       .addCase(submitWithdrawal.pending, (state) => {
         state.status = "loading";
         state.error = null;
+        state.errorType = null;
       })
       .addCase(submitWithdrawal.fulfilled, (state, action) => {
         state.status = "succeeded";
@@ -137,13 +204,66 @@ const withdrawalSlice = createSlice({
       })
       .addCase(submitWithdrawal.rejected, (state, action) => {
         state.status = "failed";
-        state.error = action.payload;
+        const payload = action.payload;
+        if (payload && typeof payload === "object") {
+          state.error = payload.message || "Failed to process withdrawal";
+          state.errorType = payload.type || null;
+        } else {
+          state.error =
+            payload || action.error?.message || "Failed to process withdrawal";
+          state.errorType = null;
+        }
+      })
+
+      // Handle requestWithdrawalOtp
+      .addCase(requestWithdrawalOtp.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+        state.errorType = null;
+      })
+      .addCase(requestWithdrawalOtp.fulfilled, (state) => {
+        state.status = "succeeded";
+      })
+      .addCase(requestWithdrawalOtp.rejected, (state, action) => {
+        state.status = "failed";
+        const payload = action.payload;
+        if (payload && typeof payload === "object") {
+          state.error = payload.message || "Failed to send OTP";
+          state.errorType = payload.type || null;
+        } else {
+          state.error =
+            payload || action.error?.message || "Failed to send OTP";
+          state.errorType = null;
+        }
+      })
+
+      // Handle submitInternalTransfer
+      .addCase(submitInternalTransfer.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+        state.errorType = null;
+      })
+      .addCase(submitInternalTransfer.fulfilled, (state) => {
+        state.status = "succeeded";
+      })
+      .addCase(submitInternalTransfer.rejected, (state, action) => {
+        state.status = "failed";
+        const payload = action.payload;
+        if (payload && typeof payload === "object") {
+          state.error = payload.message || "Failed to transfer funds";
+          state.errorType = payload.type || null;
+        } else {
+          state.error =
+            payload || action.error?.message || "Failed to transfer funds";
+          state.errorType = null;
+        }
       })
 
       // Handle fetchWithdrawalHistory
       .addCase(fetchWithdrawalHistory.pending, (state) => {
         state.status = "loading";
         state.error = null;
+        state.errorType = null;
       })
       .addCase(fetchWithdrawalHistory.fulfilled, (state, action) => {
         state.status = "succeeded";
@@ -158,13 +278,18 @@ const withdrawalSlice = createSlice({
       })
       .addCase(fetchWithdrawalHistory.rejected, (state, action) => {
         state.status = "failed";
-        state.error = action.payload;
+        state.error =
+          action.payload ||
+          action.error?.message ||
+          "Failed to fetch withdrawal history";
+        state.errorType = null;
       })
 
       // Handle cancelWithdrawal
       .addCase(cancelWithdrawal.pending, (state) => {
         state.status = "loading";
         state.error = null;
+        state.errorType = null;
       })
       .addCase(cancelWithdrawal.fulfilled, (state, action) => {
         state.status = "succeeded";
@@ -181,19 +306,28 @@ const withdrawalSlice = createSlice({
       })
       .addCase(cancelWithdrawal.rejected, (state, action) => {
         state.status = "failed";
-        state.error = action.payload;
+        state.error =
+          action.payload ||
+          action.error?.message ||
+          "Failed to cancel withdrawal";
+        state.errorType = null;
       });
   },
 });
 
 // Export actions
-export const { updateWithdrawalForm, resetWithdrawalForm, setCurrentPage } =
-  withdrawalSlice.actions;
+export const {
+  updateWithdrawalForm,
+  resetWithdrawalForm,
+  setCurrentPage,
+  clearError,
+} = withdrawalSlice.actions;
 
 // Selectors
 export const selectWithdrawalLimits = (state) => state.withdrawal.limits;
 export const selectWithdrawalStatus = (state) => state.withdrawal.status;
 export const selectWithdrawalError = (state) => state.withdrawal.error;
+export const selectWithdrawalErrorType = (state) => state.withdrawal.errorType;
 export const selectPendingWithdrawal = (state) =>
   state.withdrawal.pendingWithdrawals[0] || null;
 export const selectWithdrawalHistory = (state) =>

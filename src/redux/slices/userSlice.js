@@ -20,8 +20,16 @@ const getAuthToken = async () => {
 const checkAuthStatus = () => {
   return (
     !!localStorage.getItem("ffb_auth_token") ||
-    !!sessionStorage.getItem("ffb_auth_token")
+    !!sessionStorage.getItem("ffb_auth_token") ||
+    !!localStorage.getItem("ffb_admin_token") ||
+    !!sessionStorage.getItem("ffb_admin_token")
   );
+};
+
+const requireStoredAuth = () => {
+  if (!checkAuthStatus()) {
+    throw new Error("User not authenticated");
+  }
 };
 
 // Async thunk for updating user profile
@@ -48,7 +56,7 @@ export const updateProfile = createAsyncThunk(
 // Async thunk for uploading profile image
 export const uploadProfileImage = createAsyncThunk(
   "user/uploadProfileImage",
-  async (formData, { rejectWithValue }) => {
+  async (payload, { rejectWithValue }) => {
     try {
       const token = await getAuthToken();
 
@@ -56,11 +64,12 @@ export const uploadProfileImage = createAsyncThunk(
         return rejectWithValue("User not authenticated");
       }
 
-      const response = await apiClient.post("/users/profile/image", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      const formData = payload instanceof FormData ? payload : new FormData();
+      if (!(payload instanceof FormData)) {
+        formData.append("image", payload);
+      }
+
+      const response = await apiClient.post("/users/profile/image", formData);
       return response.data;
     } catch (error) {
       console.error("Error uploading profile image:", error);
@@ -78,7 +87,6 @@ export const fetchUserProfile = createAsyncThunk(
     try {
       // Skip request entirely if we know we're not authenticated
       if (!checkAuthStatus()) {
-        console.log("Skipping profile fetch - user not authenticated");
         return { data: null };
       }
 
@@ -87,7 +95,6 @@ export const fetchUserProfile = createAsyncThunk(
     } catch (error) {
       // If this is an auth error, don't show error to user
       if (error.isAuthError || error.response?.status === 401) {
-        console.log("Not authenticated for profile fetch");
         return { data: null };
       }
 
@@ -99,16 +106,56 @@ export const fetchUserProfile = createAsyncThunk(
   },
 );
 
+export const fetchBonusConversionStatus = createAsyncThunk(
+  "user/fetchBonusConversionStatus",
+  async (_, { rejectWithValue }) => {
+    try {
+      if (!checkAuthStatus()) {
+        return { data: null };
+      }
+
+      const response = await apiClient.get("/users/bonus/status");
+      return response.data;
+    } catch (error) {
+      if (error.isAuthError || error.response?.status === 401) {
+        return { data: null };
+      }
+
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.response?.data?.error?.message ||
+          "Failed to fetch bonus status",
+      );
+    }
+  },
+);
+
+export const convertBonusBalance = createAsyncThunk(
+  "user/convertBonusBalance",
+  async ({ amount } = {}, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post("/users/bonus/convert", {
+        ...(amount !== undefined && amount !== null && amount !== ""
+          ? { amount }
+          : {}),
+      });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message ||
+          error.response?.data?.error?.message ||
+          "Failed to convert bonus balance",
+      );
+    }
+  },
+);
+
 // Payment methods operations
 export const addPaymentMethod = createAsyncThunk(
   "user/addPaymentMethod",
   async (paymentMethodData, { rejectWithValue }) => {
     try {
-      const token = await getAuthToken();
-
-      if (!token) {
-        return rejectWithValue("User not authenticated");
-      }
+      requireStoredAuth();
 
       const response = await apiClient.post(
         "/users/payment-methods",
@@ -118,7 +165,9 @@ export const addPaymentMethod = createAsyncThunk(
     } catch (error) {
       console.error("Error adding payment method:", error);
       return rejectWithValue(
-        error.response?.data?.message || "Failed to add payment method",
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Failed to add payment method",
       );
     }
   },
@@ -128,11 +177,7 @@ export const removePaymentMethod = createAsyncThunk(
   "user/removePaymentMethod",
   async (paymentMethodId, { rejectWithValue }) => {
     try {
-      const token = await getAuthToken();
-
-      if (!token) {
-        return rejectWithValue("User not authenticated");
-      }
+      requireStoredAuth();
 
       const response = await apiClient.delete(
         `/users/payment-methods/${paymentMethodId}`,
@@ -141,7 +186,9 @@ export const removePaymentMethod = createAsyncThunk(
     } catch (error) {
       console.error("Error removing payment method:", error);
       return rejectWithValue(
-        error.response?.data?.message || "Failed to remove payment method",
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Failed to remove payment method",
       );
     }
   },
@@ -151,11 +198,7 @@ export const setDefaultPaymentMethod = createAsyncThunk(
   "user/setDefaultPaymentMethod",
   async (paymentMethodId, { rejectWithValue }) => {
     try {
-      const token = await getAuthToken();
-
-      if (!token) {
-        return rejectWithValue("User not authenticated");
-      }
+      requireStoredAuth();
 
       const response = await apiClient.put(
         `/users/payment-methods/${paymentMethodId}/default`,
@@ -164,7 +207,9 @@ export const setDefaultPaymentMethod = createAsyncThunk(
     } catch (error) {
       console.error("Error setting default payment method:", error);
       return rejectWithValue(
-        error.response?.data?.message || "Failed to set default payment method",
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Failed to set default payment method",
       );
     }
   },
@@ -174,19 +219,38 @@ export const fetchPaymentMethods = createAsyncThunk(
   "user/fetchPaymentMethods",
   async (_, { rejectWithValue }) => {
     try {
-      const token = await getAuthToken();
-
-      if (!token) {
-        console.log("User not authenticated, skipping payment methods fetch");
-        return { data: [] };
-      }
+      if (!checkAuthStatus()) return { data: [] };
 
       const response = await apiClient.get("/users/payment-methods");
       return response.data;
     } catch (error) {
       console.error("Error fetching payment methods:", error);
       return rejectWithValue(
-        error.response?.data?.message || "Failed to fetch payment methods",
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Failed to fetch payment methods",
+      );
+    }
+  },
+);
+
+export const updatePaymentMethod = createAsyncThunk(
+  "user/updatePaymentMethod",
+  async ({ paymentMethodId, updates }, { rejectWithValue }) => {
+    try {
+      requireStoredAuth();
+
+      const response = await apiClient.put(
+        `/users/payment-methods/${paymentMethodId}`,
+        updates,
+      );
+      return { ...response.data, paymentMethodId };
+    } catch (error) {
+      console.error("Error updating payment method:", error);
+      return rejectWithValue(
+        error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          "Failed to update payment method",
       );
     }
   },
@@ -198,6 +262,15 @@ const initialState = {
   paymentMethods: [],
   status: "idle", // 'idle' | 'loading' | 'succeeded' | 'failed'
   error: null,
+  profileUploadStatus: "idle", // 'idle' | 'uploading' | 'succeeded' | 'failed'
+  profileUploadError: null,
+  profileUpdateStatus: "idle", // 'idle' | 'updating' | 'succeeded' | 'failed'
+  profileUpdateError: null,
+  bonusStatus: null,
+  bonusStatusLoading: false,
+  bonusStatusError: null,
+  bonusConvertLoading: false,
+  bonusConvertError: null,
 };
 
 // Create the user slice
@@ -224,41 +297,101 @@ const userSlice = createSlice({
       })
       .addCase(fetchUserProfile.fulfilled, (state, action) => {
         state.status = "succeeded";
-        state.profile = action.payload.data;
+        // Avoid wiping an already-loaded profile due to a transient auth/init issue
+        if (action.payload?.data) {
+          state.profile = action.payload.data;
+        }
       })
       .addCase(fetchUserProfile.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload;
       })
 
+      // Bonus conversion status
+      .addCase(fetchBonusConversionStatus.pending, (state) => {
+        state.bonusStatusLoading = true;
+        state.bonusStatusError = null;
+      })
+      .addCase(fetchBonusConversionStatus.fulfilled, (state, action) => {
+        state.bonusStatusLoading = false;
+        state.bonusStatus = action.payload?.data || null;
+      })
+      .addCase(fetchBonusConversionStatus.rejected, (state, action) => {
+        state.bonusStatusLoading = false;
+        state.bonusStatusError = action.payload;
+      })
+
+      // Convert bonus balance
+      .addCase(convertBonusBalance.pending, (state) => {
+        state.bonusConvertLoading = true;
+        state.bonusConvertError = null;
+      })
+      .addCase(convertBonusBalance.fulfilled, (state, action) => {
+        state.bonusConvertLoading = false;
+        const data = action.payload?.data;
+        if (state.profile && data) {
+          state.profile.balance = data.balance;
+          state.profile.bonusBalance = data.bonusBalance;
+        }
+        state.bonusStatus = {
+          ...(state.bonusStatus || {}),
+          ...(data
+            ? {
+                balance: data.balance,
+                bonusBalance: data.bonusBalance,
+                depositTotal: data.depositTotal,
+                minDepositRequired: data.minDepositRequired,
+                eligible: data.eligible,
+              }
+            : {}),
+        };
+      })
+      .addCase(convertBonusBalance.rejected, (state, action) => {
+        state.bonusConvertLoading = false;
+        state.bonusConvertError = action.payload;
+      })
+
       // Handle updateProfile
       .addCase(updateProfile.pending, (state) => {
-        state.status = "loading";
-        state.error = null;
+        state.profileUpdateStatus = "updating";
+        state.profileUpdateError = null;
       })
       .addCase(updateProfile.fulfilled, (state, action) => {
-        state.status = "succeeded";
-        state.profile = action.payload.data;
+        state.profileUpdateStatus = "succeeded";
+
+        const updated = action.payload?.data;
+        if (updated) {
+          // Keep existing values (like profileImage) if backend omitted them
+          state.profile = {
+            ...(state.profile || {}),
+            ...updated,
+          };
+        }
       })
       .addCase(updateProfile.rejected, (state, action) => {
-        state.status = "failed";
-        state.error = action.payload;
+        state.profileUpdateStatus = "failed";
+        state.profileUpdateError = action.payload;
       })
 
       // Handle uploadProfileImage
       .addCase(uploadProfileImage.pending, (state) => {
-        state.status = "loading";
-        state.error = null;
+        state.profileUploadStatus = "uploading";
+        state.profileUploadError = null;
       })
       .addCase(uploadProfileImage.fulfilled, (state, action) => {
-        state.status = "succeeded";
-        if (state.profile) {
-          state.profile.profileImage = action.payload.data.profileImage;
+        state.profileUploadStatus = "succeeded";
+        const payload = action.payload?.data || {};
+        const imageUrl =
+          payload.imageUrl ||
+          payload.profileImage ||
+          payload.user?.profileImage;
+        if (state.profile && imageUrl) {
+          state.profile.profileImage = imageUrl;
         }
       })
       .addCase(uploadProfileImage.rejected, (state, action) => {
-        state.status = "failed";
-        state.error = action.payload;
+        state.profileUploadStatus = "failed";
+        state.profileUploadError = action.payload;
       })
 
       // Handle fetchPaymentMethods
@@ -321,6 +454,25 @@ const userSlice = createSlice({
       .addCase(setDefaultPaymentMethod.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload;
+      })
+
+      // Handle updatePaymentMethod
+      .addCase(updatePaymentMethod.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(updatePaymentMethod.fulfilled, (state, action) => {
+        state.status = "succeeded";
+        const updated = action.payload.data;
+        const id = updated?.id || action.payload.paymentMethodId;
+        if (!id) return;
+        state.paymentMethods = state.paymentMethods.map((m) =>
+          m.id === id ? { ...m, ...updated } : m,
+        );
+      })
+      .addCase(updatePaymentMethod.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload;
       });
   },
 });
@@ -332,6 +484,15 @@ export const { resetUserState, clearUserError } = userSlice.actions;
 export const selectUserProfile = (state) => state.user.profile || null;
 
 export const selectUserLoading = (state) => state.user.status === "loading";
+
+export const selectUserProfileUpdating = (state) =>
+  state.user.profileUpdateStatus === "updating";
+
+export const selectUserProfileUploadStatus = (state) =>
+  state.user.profileUploadStatus;
+
+export const selectUserProfileUploadError = (state) =>
+  state.user.profileUploadError;
 
 export const selectUserError = (state) => state.user.error;
 
@@ -355,9 +516,21 @@ export const selectUserBalance = (state) => {
   );
 };
 
+export const selectUserBonusBalance = (state) => {
+  const profile = state.user.profile;
+  if (!profile) return 0;
+  return profile.bonusBalance ?? 0;
+};
+
 export const selectUserEmail = (state) => {
   const profile = state.user.profile;
   return profile ? profile.email || "" : "";
 };
+
+export const selectBonusStatus = (state) => state.user.bonusStatus;
+export const selectBonusStatusLoading = (state) => state.user.bonusStatusLoading;
+export const selectBonusConvertLoading = (state) => state.user.bonusConvertLoading;
+export const selectBonusError = (state) =>
+  state.user.bonusConvertError || state.user.bonusStatusError;
 
 export default userSlice.reducer;

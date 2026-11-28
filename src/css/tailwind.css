@@ -27,10 +27,3 @@
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */
 }
-
-/* Add extra small screen breakpoint */
-@layer screens {
-  xs {
-    min-width: 475px;
-  }
-}

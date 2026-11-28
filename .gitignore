@@ -37,6 +37,7 @@ logs/
 
 # Testing
 coverage/
+test-results/
 
 # Firebase
 .firebase/
@@ -61,3 +62,4 @@ server/uploads/
 *.bak
 *.tgz
 .nyc_output/
+.gitd/
