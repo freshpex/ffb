@@ -7,13 +7,13 @@ import HomePageSection3 from "./HomePageSection3";
 import HomePageSection4 from "./HomePageSection4";
 import TradingPlan from "./TradingPlan";
 import HomeFooter from "./HomeFooter";
-import { Suspense } from "react";
-import TradingViewChart from "./TradingViewChart";
+import { Suspense, lazy } from "react";
+const TradingViewChart = lazy(() => import("./TradingViewChart"));
 import "../../css/animations.css";
-import WithdrawDummy from "./WithdrawDummy";
 
 const Home = () => {
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [showChart, setShowChart] = useState(false);
 
   useEffect(() => {
     const darkModeEnabled = window.matchMedia(
@@ -51,19 +51,34 @@ const Home = () => {
     >
       <Header />
       <div className={isDarkMode ? "landing-dark" : "landing-light"}>
-        <WithdrawDummy theme={isDarkMode ? "dark" : "light"} />
         <Homepage theme={isDarkMode ? "dark" : "light"} />
         <HomePageSection2 theme={isDarkMode ? "dark" : "light"} />
         <HomePageSection3 theme={isDarkMode ? "dark" : "light"} />
         <TradingPlan theme={isDarkMode ? "dark" : "light"} />
         <HomePageSection4 theme={isDarkMode ? "dark" : "light"} />
+        <section className="bg-gray-900 px-4 py-8 text-center text-gray-100">
+          <h2 className="text-xl font-semibold mb-3">
+            Take a closer look at the markets.
+          </h2>
+          <button
+            className="action-secondary"
+            onClick={() => setShowChart((value) => !value)}
+            aria-expanded={showChart}
+          >
+            {showChart ? "Hide market overview" : "Open market overview"}
+          </button>
+        </section>
+        {showChart && (
+          <Suspense
+            fallback={
+              <div className="chart-loading">Loading market overview…</div>
+            }
+          >
+            <TradingViewChart />
+          </Suspense>
+        )}
         <HomeFooter />
       </div>
-      <Suspense
-        fallback={<div className="chart-loading">Loading chart...</div>}
-      >
-        <TradingViewChart />
-      </Suspense>
     </motion.div>
   );
 };

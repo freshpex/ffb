@@ -4,8 +4,10 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
+      screens: { xs: "475px" },
       colors: {
         primary: {
+          DEFAULT: "#9155fd",
           50: "#f9f5ff",
           100: "#f0e7ff",
           200: "#e2d2ff",
@@ -50,7 +52,13 @@ export default {
         },
       },
       fontFamily: {
-        sans: ["Verdana", "Geneva", "Tahoma", "sans-serif"],
+        sans: [
+          "Inter",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "sans-serif",
+        ],
       },
       spacing: {
         header: "70px",
@@ -68,7 +76,4 @@ export default {
   },
   plugins: [],
   important: true,
-  corePlugins: {
-    preflight: false,
-  },
 };

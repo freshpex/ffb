@@ -26,6 +26,8 @@ const AdminDashboard = () => {
   const dispatch = useDispatch();
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
   const [stats, setStats] = useState({
     users: { total: 0, active: 0, pending: 0 },
     transactions: { total: 0, pending: 0, completed: 0, failed: 0 },
@@ -43,26 +45,19 @@ const AdminDashboard = () => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
+        setError("");
 
-        // Fetch users data
-        const usersResponse = await dispatch(
-          fetchUsers({ page: 1, limit: 50 }),
-        ).unwrap();
-
-        // Fetch transactions data
-        const transactionsResponse = await dispatch(
-          fetchTransactions({ page: 1, limit: 50 }),
-        ).unwrap();
-
-        // Fetch KYC requests data
-        const kycResponse = await dispatch(
-          fetchKycRequests({ page: 1, limit: 50 }),
-        ).unwrap();
-
-        // Fetch support tickets data
-        const supportResponse = await dispatch(
-          fetchSupportTickets({ page: 1, limit: 50 }),
-        ).unwrap();
+        const [
+          usersResponse,
+          transactionsResponse,
+          kycResponse,
+          supportResponse,
+        ] = await Promise.all([
+          dispatch(fetchUsers({ page: 1, limit: 50 })).unwrap(),
+          dispatch(fetchTransactions({ page: 1, limit: 50 })).unwrap(),
+          dispatch(fetchKycRequests({ page: 1, limit: 50 })).unwrap(),
+          dispatch(fetchSupportTickets({ page: 1, limit: 50 })).unwrap(),
+        ]);
 
         // Calculate statistics
         const userStats = {
@@ -127,12 +122,15 @@ const AdminDashboard = () => {
         setLoading(false);
       } catch (error) {
         console.error("Error fetching dashboard data:", error);
+        setError(
+          "Some dashboard data could not be loaded. Refresh before relying on these figures.",
+        );
         setLoading(false);
       }
     };
 
     fetchDashboardData();
-  }, [dispatch]);
+  }, [dispatch, refresh]);
 
   const renderStatusBadge = (status) => {
     switch (status) {
@@ -182,9 +180,36 @@ const AdminDashboard = () => {
             Admin Dashboard
           </h1>
           <p className={darkMode ? "text-gray-400" : "text-gray-600"}>
-            Overview of platform metrics and recent activity
+            Platform totals and recent activity. Status breakdowns reflect up to
+            50 recent records per category.
           </p>
         </div>
+
+        <section className="season-banner">
+          <div className="season-banner-copy">
+            <span className="eyebrow">Seasonal operations</span>
+            <h2>A smoother season starts here.</h2>
+            <p>
+              Prepare campaign copy, review verification requests and keep
+              customers moving.
+            </p>
+          </div>
+          <Link to="/admin/season" className="action-primary">
+            Open seasonal workspace <FaArrowRight />
+          </Link>
+          <button
+            className="action-secondary"
+            disabled={loading}
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            {loading ? "Refreshing…" : "Refresh overview"}
+          </button>
+        </section>
+        {error && (
+          <p role="alert" className="status-message error">
+            {error}
+          </p>
+        )}
 
         {loading ? (
           <div className="grid grid-cols-1 gap-6">
@@ -497,8 +522,8 @@ const AdminDashboard = () => {
                           <div className="text-right">
                             <p
                               className={`font-medium ${
-                                transaction.type === "deposit"
-                                  || transaction.type === "profit"
+                                transaction.type === "deposit" ||
+                                transaction.type === "profit"
                                   ? "text-green-500"
                                   : transaction.type === "withdrawal"
                                     ? "text-red-500"
@@ -507,7 +532,13 @@ const AdminDashboard = () => {
                                       : "text-gray-900"
                               }`}
                             >
-                              {["deposit", "profit", "bonus", "shop_reward", "shop_refund"].includes(transaction.type)
+                              {[
+                                "deposit",
+                                "profit",
+                                "bonus",
+                                "shop_reward",
+                                "shop_refund",
+                              ].includes(transaction.type)
                                 ? "+"
                                 : transaction.type === "withdrawal"
                                   ? "-"
@@ -524,7 +555,12 @@ const AdminDashboard = () => {
                             className={`text-sm truncate ${darkMode ? "text-gray-400" : "text-gray-500"}`}
                           >
                             {transaction.user?.fullName ||
-                              [transaction.user?.firstName, transaction.user?.lastName].filter(Boolean).join(" ") ||
+                              [
+                                transaction.user?.firstName,
+                                transaction.user?.lastName,
+                              ]
+                                .filter(Boolean)
+                                .join(" ") ||
                               "Unavailable user"}
                           </p>
                           <Link
@@ -577,7 +613,11 @@ const AdminDashboard = () => {
                               }`}
                             >
                               <span className="text-primary-500 font-semibold">
-                                {(kyc.user?.fullName || kyc.user?.firstName || "U").charAt(0)}
+                                {(
+                                  kyc.user?.fullName ||
+                                  kyc.user?.firstName ||
+                                  "U"
+                                ).charAt(0)}
                               </span>
                             </div>
                             <div>
@@ -585,7 +625,9 @@ const AdminDashboard = () => {
                                 className={`font-medium ${darkMode ? "text-white" : "text-gray-900"}`}
                               >
                                 {kyc.user?.fullName ||
-                                  [kyc.user?.firstName, kyc.user?.lastName].filter(Boolean).join(" ") ||
+                                  [kyc.user?.firstName, kyc.user?.lastName]
+                                    .filter(Boolean)
+                                    .join(" ") ||
                                   "Unavailable user"}
                               </p>
                               <p
@@ -712,7 +754,12 @@ const AdminDashboard = () => {
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="text-sm">
                                 {ticket.user?.fullName ||
-                                  [ticket.user?.firstName, ticket.user?.lastName].filter(Boolean).join(" ") ||
+                                  [
+                                    ticket.user?.firstName,
+                                    ticket.user?.lastName,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ") ||
                                   "Unavailable user"}
                               </div>
                               <div className="text-xs text-gray-500 dark:text-gray-400">

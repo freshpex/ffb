@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import useDialogFocus from "../../../hooks/useDialogFocus";
 import { useDispatch, useSelector } from "react-redux";
 import {
   fetchNotifications,
@@ -20,6 +21,8 @@ const NotificationsPanel = ({ isOpen, onClose }) => {
   const isLoading = useSelector(selectNotificationLoading);
   const error = useSelector(selectNotificationError);
   const [selectedTab, setSelectedTab] = useState("all");
+  const panel = useRef(null);
+  useDialogFocus(panel, isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -64,7 +67,13 @@ const NotificationsPanel = ({ isOpen, onClose }) => {
         className="absolute inset-0 bg-black opacity-60"
         onClick={onClose}
       ></div>
-      <div className="relative w-full max-w-md ml-auto bg-gray-800 h-full shadow-xl flex flex-col text-gray-100">
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Notifications"
+        className="relative w-full max-w-md ml-auto bg-gray-800 h-full shadow-xl flex flex-col text-gray-100"
+      >
         <div className="p-4 border-b border-gray-700 flex justify-between items-center">
           <h2 className="text-xl font-semibold text-white flex items-center">
             <FaBell className="mr-2" />
@@ -124,9 +133,7 @@ const NotificationsPanel = ({ isOpen, onClose }) => {
         )}
 
         {error && (
-          <div className="p-4 bg-red-900 text-red-200 text-center">
-            {error}
-          </div>
+          <div className="p-4 bg-red-900 text-red-200 text-center">{error}</div>
         )}
 
         {!isLoading && !error && (

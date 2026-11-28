@@ -13,28 +13,32 @@ const InvestmentPlanCard = ({ plan, userBalance, onClick }) => {
   // Check if user has enough balance to invest in this plan
   const isActive = plan.isActive !== false;
   const canInvest = isActive && userBalance >= plan.minAmount;
-  const riskLabel = `${plan.riskLevel || plan.id || ""}`;
+  const riskLabel = `${plan.riskLevel || ""}`;
   const formattedRiskLabel = riskLabel
     ? `${riskLabel.charAt(0).toUpperCase()}${riskLabel.slice(1)} Risk`
-    : "Standard Risk";
+    : "Risk not specified";
   const showAmountRange = plan.maxAmount && plan.maxAmount !== plan.minAmount;
   const features =
     plan.features?.length > 0
       ? plan.features
-      : ["Fixed ROI amount", "Clear maturity payout", "Priority processing"];
+      : [
+          "Review plan terms",
+          "Track your investment",
+          "View estimated maturity",
+        ];
 
   // Determine risk color - Added null check for riskLevel
   const getRiskColor = (planId) => {
     if (!planId) return "text-gray-400";
 
     switch (planId.toLowerCase()) {
-      case "basic":
+      case "low":
         return "text-green-500";
-      case "standard":
+      case "medium":
         return "text-yellow-500";
-      case "premium":
+      case "high":
         return "text-orange-500";
-      case "platinum":
+      case "very high":
         return "text-red-500";
       default:
         return "text-gray-400";
@@ -58,7 +62,7 @@ const InvestmentPlanCard = ({ plan, userBalance, onClick }) => {
       )}
 
       <div className="p-5">
-        <div className="flex justify-between items-start">
+        <div className="flex flex-wrap gap-2 justify-between items-start">
           <h3 className="text-xl font-bold text-gray-100">{plan.name}</h3>
           <span
             className={`text-sm font-medium ${getRiskColor(plan.riskLevel || plan.id)}`}
@@ -79,7 +83,7 @@ const InvestmentPlanCard = ({ plan, userBalance, onClick }) => {
           <div className="bg-gray-700/50 rounded-lg p-3">
             <div className="flex items-center text-gray-400 text-xs mb-1">
               <FaPercent className="mr-1" size={12} />
-              <span>ROI</span>
+              <span>EST. RETURN</span>
             </div>
             <div className="text-xl font-bold text-primary-500">
               {formatExpectedReturn(plan.minAmount, plan)}
@@ -126,14 +130,14 @@ const InvestmentPlanCard = ({ plan, userBalance, onClick }) => {
           </h4>
           <ul className="text-gray-400 text-sm space-y-1">
             {features.map((feature, index) => (
-                <li key={index} className="flex items-start">
-                  <FaTag
-                    className="mr-2 mt-1 text-primary-500 flex-shrink-0"
-                    size={10}
-                  />
-                  <span>{feature}</span>
-                </li>
-              ))}
+              <li key={index} className="flex items-start">
+                <FaTag
+                  className="mr-2 mt-1 text-primary-500 flex-shrink-0"
+                  size={10}
+                />
+                <span>{feature}</span>
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -154,7 +158,9 @@ const InvestmentPlanCard = ({ plan, userBalance, onClick }) => {
               <FaArrowRight className="ml-2" size={14} />
             </>
           ) : (
-            <span>{isActive ? "Insufficient Balance" : "Plan Unavailable"}</span>
+            <span>
+              {isActive ? "Insufficient Balance" : "Plan Unavailable"}
+            </span>
           )}
         </button>
 

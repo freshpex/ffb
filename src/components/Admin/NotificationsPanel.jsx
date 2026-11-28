@@ -20,6 +20,7 @@ import {
 } from "react-icons/fa";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import useDialogFocus from "../../hooks/useDialogFocus";
 
 const NotificationItem = ({ notification, onRead, onDelete }) => {
   const navigate = useNavigate();
@@ -117,6 +118,7 @@ const NotificationItem = ({ notification, onRead, onDelete }) => {
 const NotificationsPanel = ({ isOpen, onClose }) => {
   const dispatch = useDispatch();
   const panelRef = useRef(null);
+  useDialogFocus(panelRef, isOpen, onClose);
   const notifications = useSelector(selectAdminNotifications);
   const status = useSelector(selectAdminNotificationStatus);
   const error = useSelector(selectAdminNotificationError);
@@ -163,6 +165,9 @@ const NotificationsPanel = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-30 bg-black/50 overflow-auto">
       <div
         ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Admin notifications"
         className="absolute right-0 top-0 h-full w-full md:w-96 bg-gray-900 shadow-xl overflow-hidden flex flex-col"
         style={{ maxWidth: "100%" }}
       >
@@ -181,6 +186,7 @@ const NotificationsPanel = ({ isOpen, onClose }) => {
             <button
               className="text-gray-400 hover:text-white transition"
               onClick={onClose}
+              aria-label="Close notifications"
             >
               <FaTimes size={18} />
             </button>

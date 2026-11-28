@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import useDialogFocus from "../../../hooks/useDialogFocus";
+import brandIcon from "../../../assets/images/android-chrome-192x192.png";
 import { Link, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,7 +53,7 @@ const navigationGroups = [
         label: "Invest",
         icon: <FaChartLine />,
         path: "/login/investmentplans",
-        badge: "Rich",
+        badge: "Plans",
       },
     ],
   },
@@ -100,9 +102,15 @@ const navigationGroups = [
     ],
   },
   {
-      id: "other",
-      label: "Other",
-      items: [
+    id: "other",
+    label: "Other",
+    items: [
+      {
+        id: "season",
+        label: "My Goals & Season",
+        icon: <FaTasks />,
+        path: "/login/season",
+      },
       {
         id: "shop",
         label: "Shop",
@@ -155,6 +163,8 @@ const DashboardSidebar = ({ isMobile }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredItems, setFilteredItems] = useState([]);
   const [showSearch, setShowSearch] = useState(false);
+  const sidebarRef = useRef(null);
+  useDialogFocus(sidebarRef, isMobile, () => dispatch(toggleSidebar(false)));
 
   // Initialize expanded groups
   useEffect(() => {
@@ -253,14 +263,12 @@ const DashboardSidebar = ({ isMobile }) => {
     }
   };
 
-  useEffect(() => {
-    if (!user) {
-      dispatch(fetchUserProfile());
-    }
-  }, [dispatch, user]);
-
   return (
     <motion.aside
+      ref={sidebarRef}
+      role={isMobile ? "dialog" : undefined}
+      aria-modal={isMobile ? true : undefined}
+      aria-label="Account navigation"
       initial={{ x: -280 }}
       animate={{ x: 0 }}
       exit={{ x: -280 }}
@@ -271,8 +279,8 @@ const DashboardSidebar = ({ isMobile }) => {
       <div className="flex-shrink-0 px-4 py-3 flex items-center justify-between border-b border-gray-700">
         <Link to="/login/dashboardpage" className="flex items-center">
           <img
-            src="/favicon.ico"
-            alt="Fidelity First Bank"
+            src={brandIcon}
+            alt="Fidelity First Brokers"
             className="h-8 w-8 mr-2"
           />
           <div>
@@ -320,7 +328,6 @@ const DashboardSidebar = ({ isMobile }) => {
         <div className="mt-3 bg-gray-700/50 rounded-lg p-2">
           <div className="flex justify-between items-center mb-1">
             <span className="text-xs text-gray-400">Account Balance</span>
-            <span className="text-xs text-gray-400">+3.5%</span>
           </div>
           <div className="text-white font-bold">
             $

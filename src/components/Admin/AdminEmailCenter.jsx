@@ -436,6 +436,14 @@ const AdminEmailCenter = () => {
                     )}
 
                     <label className={labelClass}>Message</label>
+                    {selectedKey === "festive_season_user" && (
+                      <p className="mb-3 text-sm text-primary-200 leading-relaxed">
+                        Festive design included: violet accents, gold details
+                        and a dashboard button. Edit the copy below; the layout
+                        is preserved when you save or send. Keep the 01 /
+                        through 04 / headings to retain the feature sections.
+                      </p>
+                    )}
                     <textarea
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
@@ -468,6 +476,27 @@ const AdminEmailCenter = () => {
                         {message || "Your message will appear here."}
                       </div>
                     </div>
+
+                    {selectedKey === "festive_season_user" &&
+                      selectedTemplate?.html && (
+                        <details className={`${panelClass} p-4 mb-4`}>
+                          <summary className="cursor-pointer text-primary-200 font-medium">
+                            Preview saved festive design
+                          </summary>
+                          <p className="text-sm text-gray-400 my-3">
+                            This shows the saved design. Save your edits and
+                            reopen it to refresh. Recipient names are filled in
+                            when sent.
+                          </p>
+                          <iframe
+                            title="Saved festive email design"
+                            sandbox=""
+                            srcDoc={selectedTemplate.html}
+                            className="w-full rounded-lg border-0 bg-gray-950"
+                            style={{ height: 640 }}
+                          />
+                        </details>
+                      )}
 
                     <div className="flex flex-col sm:flex-row gap-3">
                       {!isCustomEmail && (

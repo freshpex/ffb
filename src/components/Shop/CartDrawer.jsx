@@ -1,7 +1,13 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import Button from "../common/Button";
-import { fetchCart, removeFromCart, updateCartItem, clearCart, createOrder } from "../../redux/slices/shopSlice";
+import {
+  fetchCart,
+  removeFromCart,
+  updateCartItem,
+  clearCart,
+  createOrder,
+} from "../../redux/slices/shopSlice";
 import { useLocation, useNavigate } from "react-router-dom";
 import ComponentLoader from "../common/ComponentLoader";
 import { useToast } from "../../context/ToastContext";
@@ -45,7 +51,7 @@ export default function CartDrawer() {
         currency: "USD",
         minimumFractionDigits: 2,
       }),
-    []
+    [],
   );
 
   useEffect(() => {
@@ -89,10 +95,14 @@ export default function CartDrawer() {
     const changeQty = async (nextQty) => {
       setQtyLoading((s) => ({ ...s, [pid]: true }));
       try {
-        await dispatch(updateCartItem({ productId: pid, quantity: nextQty })).unwrap();
+        await dispatch(
+          updateCartItem({ productId: pid, quantity: nextQty }),
+        ).unwrap();
       } catch (err) {
         console.error(err);
-        showToast(err?.message || "Failed to update quantity", { type: "error" });
+        showToast(err?.message || "Failed to update quantity", {
+          type: "error",
+        });
       } finally {
         setQtyLoading((s) => ({ ...s, [pid]: false }));
       }
@@ -127,7 +137,9 @@ export default function CartDrawer() {
           <div className="font-semibold text-gray-100 truncate">{it.title}</div>
           <div className="text-sm text-gray-400">
             {format(it.productId?.price)} × {it.quantity}{" "}
-            <span className="ml-2 text-sm text-gray-200 font-medium">({format(it.itemTotal)})</span>
+            <span className="ml-2 text-sm text-gray-200 font-medium">
+              ({format(it.itemTotal)})
+            </span>
           </div>
         </div>
 
@@ -164,10 +176,16 @@ export default function CartDrawer() {
     );
   };
 
+  if (
+    !cartEnabled ||
+    (!location.pathname.startsWith("/login/shop") && !cart?.items?.length)
+  )
+    return null;
+
   return (
     <>
       <button
-        className="fixed bottom-6 right-6 z-50 bg-primary-600 text-white rounded-full p-3 shadow-lg"
+        className="cart-launcher fixed bottom-6 right-6 z-50 bg-primary-600 text-white rounded-full p-3 shadow-lg"
         onClick={toggle}
         aria-label="Open cart"
         aria-expanded={open}
@@ -179,7 +197,9 @@ export default function CartDrawer() {
             className="absolute -top-1 -right-1 inline-flex items-center justify-center bg-red-500 text-white text-xs font-semibold rounded-full w-6 h-6"
             aria-live="polite"
           >
-            {String((cart?.summary?.itemCount ?? cart?.items?.length ?? 0) || 0)}
+            {String(
+              (cart?.summary?.itemCount ?? cart?.items?.length ?? 0) || 0,
+            )}
           </span>
         )}
       </button>
@@ -226,11 +246,18 @@ export default function CartDrawer() {
           {loading ? (
             <ComponentLoader message="Loading cart..." type="table" />
           ) : cart.items && cart.items.length > 0 ? (
-            cart.items.map((it) => <CartItem key={it.productId?._id || it.productId} it={it} />)
+            cart.items.map((it) => (
+              <CartItem key={it.productId?._id || it.productId} it={it} />
+            ))
           ) : (
             <div className="text-center text-gray-400">
               <div className="mb-2">Your cart is empty</div>
-              <Button onClick={() => { setOpen(false); navigate("/login/shop"); }}>
+              <Button
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/login/shop");
+                }}
+              >
                 Continue shopping
               </Button>
             </div>
@@ -240,13 +267,17 @@ export default function CartDrawer() {
         <div className="p-4 border-t border-gray-700 bg-gray-900">
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm text-gray-400">Subtotal</div>
-            <div className="font-semibold text-gray-100">{format(cart.summary?.subtotal)}</div>
+            <div className="font-semibold text-gray-100">
+              {format(cart.summary?.subtotal)}
+            </div>
           </div>
 
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm text-gray-400">Potential Reward</div>
             <div className="font-semibold text-green-400">
-              {format(payMethod === "balance" ? cart.summary?.potentialReward : 0)}
+              {format(
+                payMethod === "balance" ? cart.summary?.potentialReward : 0,
+              )}
             </div>
           </div>
 
@@ -283,33 +314,46 @@ export default function CartDrawer() {
                 setPayLoading(true);
                 try {
                   const shippingAddress = {
-                    fullName: `${user?.firstName || ""} ${user?.lastName || ""}`.trim() || "",
+                    fullName:
+                      `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
+                      "",
                     addressLine1: user?.address?.street || "",
                     city: user?.address?.city || "",
                     country: user?.address?.country || "",
                   };
 
-                  if (!shippingAddress.addressLine1 || !shippingAddress.city || !shippingAddress.country) {
-                    showToast("Please complete your shipping address before paying — redirecting to checkout", {
-                      type: "info",
-                    });
+                  if (
+                    !shippingAddress.addressLine1 ||
+                    !shippingAddress.city ||
+                    !shippingAddress.country
+                  ) {
+                    showToast(
+                      "Please complete your shipping address before paying — redirecting to checkout",
+                      {
+                        type: "info",
+                      },
+                    );
                     navigate("/login/checkout");
                     setOpen(false);
                     return;
                   }
 
-                  const res = await dispatch(createOrder({ shippingAddress, paymentMethod: payMethod })).unwrap();
+                  const res = await dispatch(
+                    createOrder({ shippingAddress, paymentMethod: payMethod }),
+                  ).unwrap();
                   showToast(
                     payMethod === "balance"
                       ? "Payment successful — reward credited to bonus"
                       : "Payment successful",
-                    { type: "success" }
+                    { type: "success" },
                   );
                   setOpen(false);
                   navigate(`/login/shop/orders/${res.data.order._id}`);
                 } catch (err) {
                   console.error(err);
-                  showToast(err?.message || "Payment failed", { type: "error" });
+                  showToast(err?.message || "Payment failed", {
+                    type: "error",
+                  });
                 } finally {
                   setPayLoading(false);
                 }

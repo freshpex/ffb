@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import useDialogFocus from "../../../hooks/useDialogFocus";
 import { useDispatch, useSelector } from "react-redux";
 import PropTypes from "prop-types";
 import {
@@ -26,6 +27,10 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
     selectInvestmentStatus(state, "investmentOperation"),
   );
   const [errors, setErrors] = useState({});
+  const dialog = useRef(null);
+  useDialogFocus(dialog, true, () => {
+    if (status !== "loading") onClose();
+  });
 
   const handleAmountChange = (e) => {
     const value = e.target.value;
@@ -68,17 +73,28 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
           planId: plan.id,
           amount: parseFloat(form.amount),
         }),
-      );
+      ).unwrap();
 
       onClose();
     } catch (error) {
       console.error("Investment failed:", error);
+      setErrors({
+        submit:
+          typeof error === "string"
+            ? error
+            : "Your investment could not be completed. Please try again.",
+      });
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-75 flex items-center justify-center p-4">
-      <div className="relative w-full max-w-lg mx-auto">
+    <div
+      className="investment-dialog fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-75 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Invest in ${plan.name}`}
+    >
+      <div ref={dialog} className="relative w-full max-w-lg mx-auto">
         <div className="bg-gray-800 rounded-lg shadow-xl overflow-hidden">
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
@@ -87,6 +103,9 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
               </h2>
               <button
                 onClick={onClose}
+                type="button"
+                aria-label="Close investment details"
+                disabled={status === "loading"}
                 className="text-gray-400 hover:text-white transition-colors"
               >
                 <FaTimes size={20} />
@@ -220,6 +239,11 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                 </div>
               </div>
 
+              {errors.submit && (
+                <p className="status-message error" role="alert">
+                  {errors.submit}
+                </p>
+              )}
               <div className="flex justify-end">
                 <button
                   type="button"

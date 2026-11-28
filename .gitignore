@@ -37,6 +37,7 @@ logs/
 
 # Testing
 coverage/
+test-results/
 
 # Firebase
 .firebase/

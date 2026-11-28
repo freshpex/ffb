@@ -23,12 +23,14 @@ import {
 } from "react-icons/fa";
 import { useDarkMode } from "../../context/DarkModeContext";
 import { logoutAdmin } from "../../redux/slices/adminAuthSlice";
+import useDialogFocus from "../../hooks/useDialogFocus";
 
 const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
   const { darkMode } = useDarkMode();
   const location = useLocation();
   const dispatch = useDispatch();
   const sidebarRef = useRef();
+  useDialogFocus(sidebarRef, isOpen, toggleSidebar);
 
   // Track expanded state for menu items with submenus
   const [expandedMenus, setExpandedMenus] = useState({
@@ -71,7 +73,8 @@ const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
       if (
         isOpen &&
         sidebarRef.current &&
-        !sidebarRef.current.contains(event.target)
+        !sidebarRef.current.contains(event.target) &&
+        !event.target.closest("[data-sidebar-toggle]")
       ) {
         toggleSidebar();
       }
@@ -92,6 +95,11 @@ const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
       name: "Dashboard",
       path: "/admin/dashboard",
       icon: FaTachometerAlt,
+    },
+    {
+      name: "Seasonal Workspace",
+      path: "/admin/season",
+      icon: FaChartLine,
     },
     {
       name: "Analytics",
@@ -190,6 +198,9 @@ const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
 
       <div
         ref={sidebarRef}
+        role={isOpen ? "dialog" : undefined}
+        aria-modal={isOpen ? true : undefined}
+        aria-label="Admin navigation"
         className={`fixed inset-y-0 left-0 z-40 transition-all duration-300 transform ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0 ${
@@ -313,7 +324,9 @@ const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
               }`}
               title={isMinimized ? "Logout" : ""}
             >
-              <FaSignOutAlt className={`h-5 w-5 ${isMinimized ? "" : "mr-3"}`} />
+              <FaSignOutAlt
+                className={`h-5 w-5 ${isMinimized ? "" : "mr-3"}`}
+              />
               {!isMinimized && <span>Logout</span>}
             </button>
           </div>

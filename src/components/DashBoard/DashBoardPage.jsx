@@ -21,7 +21,7 @@ import PriceAlerts from "./PriceAlerts";
 import QuickActions from "./QuickActions";
 import NotificationsPanel from "./Layout/NotificationsPanel";
 import AssetCards from "../trading/AssetCards";
-import WithdrawDummy from "../../pages/LandingPage/WithdrawDummy";
+import SeasonBanner from "./SeasonBanner";
 
 const DashBoardPage = () => {
   const dispatch = useDispatch();
@@ -63,6 +63,12 @@ const DashBoardPage = () => {
   return (
     <DashboardLayout>
       <div className="p-4 sm:p-6">
+        <div className="page-heading">
+          <span className="eyebrow">Your financial overview</span>
+          <h1>Welcome to your dashboard.</h1>
+          <p>Your balances, investments and next steps in one place.</p>
+        </div>
+        <SeasonBanner />
         {dashboardError && (
           <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-6">
             <p>Error loading dashboard data: {dashboardError}</p>
@@ -110,11 +116,6 @@ const DashBoardPage = () => {
 
             {/* Market News */}
             <MarketNews maxItems={3} />
-
-            {/* Live withdrawals ticker (FFB) */}
-            <div className="mt-4">
-              <WithdrawDummy compact className="" />
-            </div>
 
             {/* Market Pulse - visible only on mobile */}
             <div className="lg:hidden">

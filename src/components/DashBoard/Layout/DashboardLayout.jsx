@@ -10,14 +10,32 @@ import {
 import DashboardSidebar from "./DashboardSidebar";
 import DashboardHeader from "./DashboardHeader";
 import AccountSuspensionModal from "../../common/AccountSuspensionModal";
+import MobileNavigation from "../../common/MobileNavigation";
+import { fetchUserProfile } from "../../../redux/slices/userSlice";
 
 const DashboardLayout = ({ children }) => {
   const location = useLocation();
   const dispatch = useDispatch();
 
   const isSidebarOpen = useSelector(selectSidebarOpen);
+  useEffect(() => {
+    dispatch(fetchUserProfile());
+  }, [dispatch]);
 
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
+
+  useEffect(() => {
+    if (window.innerWidth < 1024) dispatch(toggleSidebar(false));
+  }, [location.pathname, dispatch]);
+
+  useEffect(() => {
+    if (!isMobile || !isSidebarOpen) return;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") dispatch(toggleSidebar(false));
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isMobile, isSidebarOpen, dispatch]);
 
   // Handle responsive behavior
   useEffect(() => {
@@ -41,7 +59,11 @@ const DashboardLayout = ({ children }) => {
       if (isMobile && isSidebarOpen) {
         // Check if click is outside sidebar
         const sidebar = document.getElementById("dashboard-sidebar");
-        if (sidebar && !sidebar.contains(event.target)) {
+        if (
+          sidebar &&
+          !sidebar.contains(event.target) &&
+          !event.target.closest("[data-sidebar-toggle]")
+        ) {
           dispatch(toggleSidebar(false));
         }
       }
@@ -59,7 +81,10 @@ const DashboardLayout = ({ children }) => {
   };
 
   return (
-    <div className="flex h-screen bg-gray-900 text-gray-100 overflow-hidden">
+    <div className="app-shell flex h-screen bg-gray-900 text-gray-100 overflow-hidden">
+      <a href="#dashboard-content" className="skip-link">
+        Skip to content
+      </a>
       {/* Account Suspension/Inactive Modal - highest priority */}
       <AccountSuspensionModal />
 
@@ -88,16 +113,20 @@ const DashboardLayout = ({ children }) => {
       </AnimatePresence>
 
       {/* Main Content */}
-      <div className="flex-grow flex flex-col h-full overflow-hidden">
+      <div className="min-w-0 flex-grow flex flex-col h-full overflow-hidden">
         {/* Header */}
         <DashboardHeader
           isMobile={isMobile}
-          toggleSidebar={handleToggleSidebar}
+          onToggleSidebar={handleToggleSidebar}
           isSidebarOpen={isSidebarOpen}
         />
 
         {/* Main content area */}
-        <main className="flex-grow overflow-auto bg-gray-900 relative">
+        <main
+          id="dashboard-content"
+          tabIndex={-1}
+          className="flex-grow overflow-auto bg-gray-900 relative"
+        >
           {/* Content container */}
           <motion.div
             key={location.pathname}
@@ -110,6 +139,7 @@ const DashboardLayout = ({ children }) => {
             {children}
           </motion.div>
         </main>
+        <MobileNavigation onMenu={handleToggleSidebar} />
       </div>
     </div>
   );

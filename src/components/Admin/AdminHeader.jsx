@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import {
-  FaBars,
-  FaBell,
-  FaUser,
-  FaSignOutAlt,
-  FaCog,
-} from "react-icons/fa";
+import { FaBars, FaBell, FaUser, FaSignOutAlt, FaCog } from "react-icons/fa";
 import { logoutAdmin } from "../../redux/slices/adminAuthSlice";
 import {
   fetchAdminNotifications,
@@ -52,6 +46,8 @@ const AdminHeader = ({ toggleSidebar }) => {
         <div className="flex items-center">
           <button
             onClick={toggleSidebar}
+            aria-label="Toggle navigation"
+            data-sidebar-toggle="true"
             className="p-2 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <FaBars className="h-5 w-5" />
@@ -62,6 +58,8 @@ const AdminHeader = ({ toggleSidebar }) => {
           <div className="relative ml-3">
             <button
               onClick={toggleNotifications}
+              aria-label="Notifications"
+              aria-expanded={isNotificationsOpen}
               className="p-2 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 relative"
             >
               <FaBell className="h-5 w-5" />

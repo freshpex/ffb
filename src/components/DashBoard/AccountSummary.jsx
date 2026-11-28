@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import {
   FaEye,
   FaEyeSlash,
@@ -75,7 +76,7 @@ const AccountSummary = () => {
   const availableBalance =
     dashboardStatus === "succeeded" && summaryBalance != null
       ? summaryBalance
-      : profileBalance ?? summaryBalance ?? 0;
+      : (profileBalance ?? summaryBalance ?? 0);
   const totalInvestments = accountSummary?.totalInvestments || 0;
   const totalAssets =
     accountSummary?.totalAssets || availableBalance + totalInvestments;
@@ -99,13 +100,21 @@ const AccountSummary = () => {
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setShowBalance(!showBalance)}
+            aria-label={
+              showBalance ? "Hide account balances" : "Show account balances"
+            }
+            aria-pressed={!showBalance}
             className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white"
           >
             {showBalance ? <FaEyeSlash /> : <FaEye />}
           </button>
-          <button className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white">
+          <Link
+            to="/resources/faqs"
+            aria-label="Help with account balances"
+            className="p-2 rounded-full hover:bg-gray-700 text-gray-400 hover:text-white"
+          >
             <FaQuestionCircle />
-          </button>
+          </Link>
         </div>
       </div>
 
