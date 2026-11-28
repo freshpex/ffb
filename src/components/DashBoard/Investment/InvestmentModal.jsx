@@ -148,6 +148,11 @@ const InvestmentModal = ({ plan, onClose, userBalance }) => {
                     DESCRIPTION
                   </p>
                   <p className="text-gray-200 text-sm">{plan.description}</p>
+                  {plan.statement && (
+                    <p className="mt-3 border-l-2 border-amber-500 pl-3 text-amber-100 text-sm whitespace-pre-wrap">
+                      {plan.statement}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -292,6 +297,7 @@ InvestmentModal.propTypes = {
     baseAmount: PropTypes.number,
     returnRate: PropTypes.number,
     duration: PropTypes.number.isRequired,
+    statement: PropTypes.string,
   }).isRequired,
   onClose: PropTypes.func.isRequired,
   userBalance: PropTypes.number.isRequired,

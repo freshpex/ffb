@@ -20,6 +20,7 @@ import {
   FaCreditCard,
   FaEnvelope,
   FaSignOutAlt,
+  FaCoins,
 } from "react-icons/fa";
 import { useDarkMode } from "../../context/DarkModeContext";
 import { logoutAdmin } from "../../redux/slices/adminAuthSlice";
@@ -153,6 +154,11 @@ const AdminSidebar = ({ isOpen, isMinimized, toggleSidebar }) => {
       name: "Transactions",
       path: "/admin/transactions",
       icon: FaExchangeAlt,
+    },
+    {
+      name: "Investment Plans",
+      path: "/admin/investment-plans",
+      icon: FaCoins,
     },
     {
       name: "KYC Verification",

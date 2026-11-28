@@ -91,6 +91,9 @@ const Disclaimer = lazy(() => import("./pages/Disclaimer"));
 const AdminLogin = lazy(() => import("./components/Admin/AdminLogin"));
 const AdminLayout = lazy(() => import("./components/Admin/AdminLayout"));
 const AdminDashboard = lazy(() => import("./components/Admin/AdminDashboard"));
+const AdminInvestmentPlans = lazy(
+  () => import("./components/Admin/AdminInvestmentPlans"),
+);
 const AdminUsers = lazy(() => import("./components/Admin/AdminUsers"));
 const UserDetail = lazy(() => import("./components/Admin/UserDetail"));
 const UserEdit = lazy(() => import("./components/Admin/UserEdit"));
@@ -383,6 +386,10 @@ function App() {
               <Route index element={<AdminDashboard />} />
               <Route path="season" element={<AdminSeasonWorkspace />} />
               <Route path="dashboard" element={<AdminDashboard />} />
+              <Route
+                path="investment-plans"
+                element={<AdminInvestmentPlans />}
+              />
 
               {/* Analytics routes */}
               <Route path="analytics" element={<AnalyticsOverview />} />

@@ -257,6 +257,13 @@ export const taskService = {
 
 // Admin endpoints
 export const adminService = {
+  getInvestmentPlans: () => api.get("/admin/investment-plans"),
+  createInvestmentPlan: (data) => api.post("/admin/investment-plans", data),
+  saveInvestmentPlanDraft: (id, data) =>
+    api.put(`/admin/investment-plans/${id}`, data),
+  publishInvestmentPlan: (id) =>
+    api.post(`/admin/investment-plans/${id}/publish`),
+  closeInvestmentPlan: (id) => api.delete(`/admin/investment-plans/${id}`),
   getUsers: (params) => api.get("/admin/users", { params }),
   getUserDetails: (id) => api.get(`/admin/users/${id}`),
   updateUser: (id, data) => api.put(`/admin/users/${id}`, data),
