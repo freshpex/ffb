@@ -80,6 +80,7 @@ export function AuthContextProvider({ children }) {
     country,
     referralCode,
     additionalInfo = {},
+    emailVerificationToken,
   ) => {
     try {
       setAuthError(null);
@@ -103,6 +104,8 @@ export function AuthContextProvider({ children }) {
         body: JSON.stringify({
           uid: userCredential.user.uid,
           email,
+          firebaseToken,
+          emailVerificationToken,
           firstName,
           lastName,
           phoneNumber,

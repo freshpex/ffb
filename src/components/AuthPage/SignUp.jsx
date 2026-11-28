@@ -23,6 +23,7 @@ import {
 } from "react-icons/fa";
 import Button from "../common/Button";
 import PasswordStrengthMeter from "../common/PasswordStrengthMeter";
+import { API_BASE_URL } from "../../utils/apiConfig";
 
 const SignUp = () => {
   const [formData, setFormData] = useState({
@@ -52,6 +53,14 @@ const SignUp = () => {
   const [passwordScore, setPasswordScore] = useState(0);
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [agreeToDataPolicy, setAgreeToDataPolicy] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [verificationToken, setVerificationToken] = useState("");
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [otpStatus, setOtpStatus] = useState("");
+  const [otpRequestsRemaining, setOtpRequestsRemaining] = useState(3);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -99,10 +108,95 @@ const SignUp = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleEmailChange = (e) => {
+    setFormData((prev) => ({ ...prev, email: e.target.value }));
+    setOtpCode("");
+    setOtpSent(false);
+    setOtpVerified(false);
+    setVerificationToken("");
+    setOtpError("");
+    setOtpStatus("");
+    setOtpRequestsRemaining(3);
+  };
+
+  const handleRequestOtp = async () => {
+    const email = formData.email.trim();
+    setOtpError("");
+    setOtpStatus("");
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setOtpError("Enter a valid email address before requesting a token.");
+      return;
+    }
+
+    setOtpLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/email-otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 429) setOtpRequestsRemaining(0);
+        throw new Error(data.message || "Unable to send a verification token.");
+      }
+
+      setOtpSent(true);
+      setOtpCode("");
+      setOtpVerified(false);
+      setVerificationToken("");
+      setOtpRequestsRemaining(data.remainingRequests ?? 0);
+      setOtpStatus("Token sent. Check your inbox for the 6-digit code.");
+    } catch (requestError) {
+      setOtpError(requestError.message);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setOtpError("");
+    setOtpStatus("");
+
+    if (!/^\d{6}$/.test(otpCode)) {
+      setOtpError("Enter the 6-digit token from your email.");
+      return;
+    }
+
+    setOtpLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/email-otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim(), otp: otpCode }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to verify this token.");
+      }
+
+      setVerificationToken(data.verificationToken);
+      setOtpVerified(true);
+      setOtpStatus("Email verified. You can now create your account.");
+    } catch (verificationError) {
+      setOtpVerified(false);
+      setVerificationToken("");
+      setOtpError(verificationError.message);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setSuccessMessage("");
+
+    if (!otpVerified || !verificationToken) {
+      setError("Verify your email with the 6-digit token before creating an account.");
+      return;
+    }
 
     if (!agreeToTerms) {
       setError("You must agree to the Terms and Conditions");
@@ -157,6 +251,7 @@ const SignUp = () => {
         formData.country,
         formData.referralCode,
         additionalInfo,
+        verificationToken,
       );
 
       setSuccessMessage(
@@ -186,7 +281,9 @@ const SignUp = () => {
             : err.message.includes("network-request-failed") ||
                 err.code === "ERR_NETWORK"
               ? "Network connection error. Please check your internet connection."
-              : "Failed to create account. Please try again later.",
+                : err.message.includes("Verify your email")
+                  ? err.message
+                  : "Failed to create account. Please try again later.",
       );
     } finally {
       setLoading(false);
@@ -320,12 +417,90 @@ const SignUp = () => {
                       name="email"
                       type="email"
                       value={formData.email}
-                      onChange={handleChange}
-                      className="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-3 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      onChange={handleEmailChange}
+                      disabled={otpLoading}
+                      className="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-3 pl-10 pr-32 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:opacity-70"
                       placeholder="your@email.com"
                       required
                     />
+                    <button
+                      type="button"
+                      onClick={handleRequestOtp}
+                      disabled={otpLoading || otpVerified}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {otpLoading && !otpSent ? "Sending..." : "Get Token"}
+                    </button>
                   </div>
+                  {otpSent && (
+                    <div className="mt-4 space-y-3">
+                      <label
+                        htmlFor="emailOtp"
+                        className="block text-gray-400 text-sm font-medium"
+                      >
+                        6-digit email token
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="emailOtp"
+                          name="emailOtp"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pattern="[0-9]{6}"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(event) =>
+                            setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
+                          disabled={otpLoading || otpVerified}
+                          className="min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-700 px-4 py-3 text-white tracking-[0.3em] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-70"
+                          placeholder="000000"
+                          aria-label="6-digit email verification token"
+                        />
+                        <Button
+                          type="button"
+                          onClick={handleVerifyOtp}
+                          disabled={otpLoading || otpVerified || otpCode.length !== 6}
+                          className="px-4"
+                        >
+                          {otpLoading && otpSent ? "Checking..." : "Verify"}
+                        </Button>
+                      </div>
+                      <p className="text-sm text-gray-400">
+                        If you don&apos;t see the email in your inbox, check your{" "}
+                        <strong className="font-medium text-gray-300">
+                          Spam/Junk folder
+                        </strong>
+                        .
+                      </p>
+                      {!otpVerified && (
+                        <button
+                          type="button"
+                          onClick={handleRequestOtp}
+                          disabled={
+                            otpLoading || otpRequestsRemaining <= 0
+                          }
+                          className="text-sm font-medium text-primary-400 hover:text-primary-300 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Resend Token
+                          {otpRequestsRemaining > 0
+                            ? ` `
+                            : " (daily limit reached)"}
+                        </button>
+                      )}
+                      {otpError && (
+                        <p role="alert" className="text-sm text-red-400">
+                          {otpError}
+                        </p>
+                      )}
+                      {otpStatus && (
+                        <p role="status" className="text-sm text-green-400">
+                          {otpStatus}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -841,6 +1016,7 @@ const SignUp = () => {
                 type="submit"
                 fullWidth
                 isLoading={loading}
+                disabled={!otpVerified || !verificationToken}
                 className="py-3 text-base font-medium mt-4"
               >
                 Create Account <FaArrowRight className="ml-2" />
