@@ -38,7 +38,7 @@ const faqGroups = [
     items: [
       {
         q: "What is the minimum amount to start?",
-        a: "The current plan structure starts from $100 and goes up to $100,000 depending on plan category and limits.",
+        a: "The minimum investment and Starter plan begin at 100,000 USDT. The next tier is 250,000 USDT, and the highest tier is 500,000 USDT. Free and Basic pricing plans remain at 0.",
       },
       {
         q: "Are returns guaranteed?",

@@ -142,7 +142,7 @@ const HomePageSection2 = () => {
     {
       id: 1,
       title: "Starter Plan",
-      minInvestment: "500",
+      minInvestment: "100,000",
       return: "5-8%",
       duration: "7 days",
       icon: FaMoneyBillWave,
@@ -155,7 +155,7 @@ const HomePageSection2 = () => {
     {
       id: 2,
       title: "Premium Plan",
-      minInvestment: "5,000",
+      minInvestment: "250,000",
       return: "10-15%",
       duration: "30 days",
       icon: FaChartLine,
@@ -173,7 +173,7 @@ const HomePageSection2 = () => {
     {
       id: 3,
       title: "Expert Plan",
-      minInvestment: "25,000",
+      minInvestment: "500,000",
       return: "18-25%",
       duration: "90 days",
       icon: FaChartPie,
@@ -381,7 +381,7 @@ const HomePageSection2 = () => {
                           darkMode ? "text-white" : "text-gray-900"
                         }`}
                       >
-                        ${plan.minInvestment}
+                        {plan.minInvestment} USDT
                       </p>
                     </div>
                     <div>

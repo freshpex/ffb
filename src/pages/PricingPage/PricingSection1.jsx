@@ -13,15 +13,13 @@ const PricingSection1 = () => {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: false, amount: 0.2 });
   const [hoveredPlan, setHoveredPlan] = useState(null);
-  const [billingCycle, setBillingCycle] = useState("monthly");
 
   const plans = [
     {
       id: "basic",
       name: "Basic",
       description: "Perfect for beginners starting their investment journey",
-      monthlyPrice: 0,
-      yearlyPrice: 0,
+      minInvestment: 0,
       icon: FaRocket,
       gradient: "from-blue-500 to-cyan-500",
       shadowColor: "rgba(59, 130, 246, 0.3)",
@@ -40,8 +38,7 @@ const PricingSection1 = () => {
       id: "pro",
       name: "Pro",
       description: "For active traders who need advanced features",
-      monthlyPrice: 29,
-      yearlyPrice: 290,
+      minInvestment: 250000,
       icon: FaCrown,
       gradient: "from-orange-500 to-amber-400",
       shadowColor: "rgba(249, 115, 22, 0.4)",
@@ -60,8 +57,7 @@ const PricingSection1 = () => {
       id: "enterprise",
       name: "Enterprise",
       description: "Maximum capabilities for professional traders",
-      monthlyPrice: 99,
-      yearlyPrice: 990,
+      minInvestment: 500000,
       icon: FaGem,
       gradient: "from-purple-500 to-pink-500",
       shadowColor: "rgba(139, 92, 246, 0.3)",
@@ -174,42 +170,7 @@ const PricingSection1 = () => {
             professionals.
           </p>
 
-          {/* Billing Toggle */}
-          <div className="flex items-center justify-center gap-4">
-            <span
-              className={`text-sm font-medium ${
-                billingCycle === "monthly"
-                  ? darkMode ? "text-white" : "text-gray-900"
-                  : darkMode ? "text-gray-500" : "text-gray-400"
-              }`}
-            >
-              Monthly
-            </span>
-            <button
-              onClick={() => setBillingCycle(billingCycle === "monthly" ? "yearly" : "monthly")}
-              className={`relative w-16 h-8 rounded-full transition-colors ${
-                darkMode ? "bg-gray-700" : "bg-gray-200"
-              }`}
-            >
-              <motion.div
-                className="absolute top-1 w-6 h-6 rounded-full bg-gradient-to-r from-orange-500 to-amber-500"
-                animate={{ left: billingCycle === "monthly" ? "4px" : "36px" }}
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-              />
-            </button>
-            <span
-              className={`text-sm font-medium flex items-center gap-2 ${
-                billingCycle === "yearly"
-                  ? darkMode ? "text-white" : "text-gray-900"
-                  : darkMode ? "text-gray-500" : "text-gray-400"
-              }`}
-            >
-              Yearly
-              <span className="px-2 py-0.5 bg-green-500/20 text-green-500 text-xs rounded-full font-bold">
-                Save 20%
-              </span>
-            </span>
-          </div>
+          <p className="text-center text-sm text-primary-500 mb-12">Minimum investment: 100,000 USDT. Basic remains free.</p>
         </motion.div>
 
         {/* Plans Grid */}
@@ -293,9 +254,9 @@ const PricingSection1 = () => {
 
                 {/* Price */}
                 <div className="mb-8">
-                  <div className="flex items-end gap-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span
-                      className={`text-5xl font-bold ${
+                      className={`text-4xl font-bold ${
                         plan.popular
                           ? "text-orange-500 price-glow-orange"
                           : darkMode
@@ -303,17 +264,13 @@ const PricingSection1 = () => {
                           : "text-gray-900"
                       }`}
                     >
-                      ${billingCycle === "monthly" ? plan.monthlyPrice : Math.floor(plan.yearlyPrice / 12)}
+                      {plan.minInvestment.toLocaleString("en-US")}
                     </span>
                     <span className={`text-lg mb-2 ${darkMode ? "text-gray-400" : "text-gray-500"}`}>
-                      {plan.monthlyPrice === 0 ? "" : "/month"}
+                      USDT
                     </span>
                   </div>
-                  {plan.monthlyPrice > 0 && billingCycle === "yearly" && (
-                    <p className="text-sm text-green-500 mt-1">
-                      Billed ${plan.yearlyPrice}/year
-                    </p>
-                  )}
+                  <p className="text-sm mt-2">{plan.minInvestment === 0 ? "Free forever" : "Minimum investment"}</p>
                 </div>
 
                 {/* Features */}

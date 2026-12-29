@@ -105,16 +105,13 @@ const TradingPlan = () => {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: false, amount: 0.2 });
   const [hoveredPlan, setHoveredPlan] = useState(null);
-  const [billingCycle, setBillingCycle] = useState("monthly");
 
   const plans = [
     {
       id: "basic",
       name: "Basic",
       description: "Perfect for beginners looking to start their investment journey",
-      monthlyPrice: 0,
-      yearlyPrice: 0,
-      period: "Free forever",
+      minInvestment: 0,
       icon: FaRocket,
       iconBg: "from-blue-500 to-cyan-500",
       features: [
@@ -134,9 +131,7 @@ const TradingPlan = () => {
       id: "standard",
       name: "Epic",
       description: "Ideal for active traders seeking enhanced tools and features",
-      monthlyPrice: 99,
-      yearlyPrice: 990,
-      period: "/monthly",
+      minInvestment: 250000,
       icon: FaCrown,
       iconBg: "from-orange-500 to-amber-500",
       features: [
@@ -152,16 +147,14 @@ const TradingPlan = () => {
         { text: "500GB Video/Audio Traffic", included: true },
         { text: "AI — TBD", included: true },
       ],
-      buttonText: "Start Free",
+      buttonText: "Get Started",
       popular: true,
     },
     {
       id: "premium",
       name: "Legendary",
       description: "Best for large multiple teams that need maximum capabilities",
-      monthlyPrice: 399,
-      yearlyPrice: 3990,
-      period: "/monthly",
+      minInvestment: 500000,
       icon: FaGem,
       iconBg: "from-purple-500 to-pink-500",
       features: [
@@ -179,7 +172,7 @@ const TradingPlan = () => {
         { text: "2TB Video/Audio Traffic", included: true },
         { text: "AI — TBD", included: true },
       ],
-      buttonText: "Start Free",
+      buttonText: "Get Started",
       popular: false,
     },
   ];
@@ -270,47 +263,7 @@ const TradingPlan = () => {
             pricing and feature-rich offerings.
           </motion.p>
 
-          {/* Billing Toggle */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="flex items-center justify-center gap-4 mb-12"
-          >
-            <span
-              className={`text-sm font-medium ${
-                billingCycle === "monthly"
-                  ? darkMode ? "text-white" : "text-gray-900"
-                  : darkMode ? "text-gray-500" : "text-gray-400"
-              }`}
-            >
-              Monthly
-            </span>
-            <button
-              onClick={() => setBillingCycle(billingCycle === "monthly" ? "yearly" : "monthly")}
-              className={`relative w-16 h-8 rounded-full transition-colors ${
-                darkMode ? "bg-gray-700" : "bg-gray-200"
-              }`}
-            >
-              <motion.div
-                className="absolute top-1 w-6 h-6 rounded-full bg-gradient-to-r from-orange-500 to-amber-500"
-                animate={{ left: billingCycle === "monthly" ? "4px" : "36px" }}
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-              />
-            </button>
-            <span
-              className={`text-sm font-medium flex items-center gap-2 ${
-                billingCycle === "yearly"
-                  ? darkMode ? "text-white" : "text-gray-900"
-                  : darkMode ? "text-gray-500" : "text-gray-400"
-              }`}
-            >
-              Yearly
-              <span className="px-2 py-0.5 bg-green-500/20 text-green-500 text-xs rounded-full">
-                Save 20%
-              </span>
-            </span>
-          </motion.div>
+          <p className="text-center text-sm text-primary-500 mb-12">Minimum investment: 100,000 USDT. Basic remains free.</p>
         </div>
 
         {/* Plans Grid */}
@@ -383,9 +336,9 @@ const TradingPlan = () => {
 
                   {/* Price */}
                   <div className="mb-8">
-                    <div className="flex items-end gap-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span
-                        className={`text-5xl md:text-6xl font-bold transition-all duration-300 ${
+                        className={`text-4xl xl:text-4xl font-bold transition-all duration-300 ${
                           plan.popular
                             ? "text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-500 to-orange-500"
                             : darkMode ? "text-white" : "text-gray-900"
@@ -397,21 +350,17 @@ const TradingPlan = () => {
                           filter: plan.popular ? "drop-shadow(0 0 20px rgba(249, 115, 22, 0.5))" : "none"
                         }}
                       >
-                        ${billingCycle === "monthly" ? plan.monthlyPrice : Math.floor(plan.yearlyPrice / 12)}
+                        {plan.minInvestment.toLocaleString("en-US")}
                       </span>
                       <span
                         className={`text-lg mb-2 ${
                           darkMode ? "text-gray-400" : "text-gray-600"
                         }`}
                       >
-                        {plan.monthlyPrice === 0 ? "" : plan.period}
+                        USDT
                       </span>
                     </div>
-                    {plan.monthlyPrice > 0 && billingCycle === "yearly" && (
-                      <p className="text-sm text-green-500 mt-1">
-                        Billed ${plan.yearlyPrice}/year
-                      </p>
-                    )}
+                    <p className="text-sm mt-2">{plan.minInvestment === 0 ? "Free forever" : "Minimum investment"}</p>
                   </div>
 
                   {/* CTA Button */}

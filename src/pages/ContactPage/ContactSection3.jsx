@@ -32,9 +32,9 @@ const ContactSection3 = () => {
     },
     {
       id: 3,
-      question: "What are the minimum deposit requirements?",
+      question: "What is the minimum investment?",
       answer:
-        "Our standard accounts have a minimum deposit of $100. Premium accounts require $10,000, and VIP accounts start at $50,000. Different investment plans may have their own minimums.",
+        "The minimum investment and Starter plan begin at 100,000 USDT. The next tier is 250,000 USDT, and the highest tier is 500,000 USDT. Free and Basic pricing plans remain at 0.",
       icon: <FaMoneyBillWave />,
     },
     {

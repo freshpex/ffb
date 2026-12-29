@@ -57,7 +57,7 @@ const onboardingSteps = [
     title: "Choose an Investment Plan",
     icon: FaChartLine,
     description:
-      "Select a plan based on your risk profile and capital allocation. Current ranges are from $100 up to $100,000.",
+      "Select a plan based on your risk profile and capital allocation. The minimum investment and Starter plan begin at 100,000 USDT, followed by tiers of 250,000 USDT and 500,000 USDT. Free and Basic pricing plans remain at 0.",
     tips: [
       "Never invest money you cannot afford to lose",
       "Start smaller while learning platform behavior",
