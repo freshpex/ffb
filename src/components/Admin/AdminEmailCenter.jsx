@@ -60,6 +60,8 @@ export default function AdminEmailCenter() {
   const [selectionNotice, setSelectionNotice] = useState("");
   const sendLock = useRef(false);
   const messageInput = useRef(null);
+  const externalRecipients = useRef(null);
+  const externalInput = useRef(null);
   const busy = sending || saving;
   const isCustomEmail = selectedKey === CUSTOM_TEMPLATE_KEY;
   const selectedTemplate = templates.find((t) => t.templateKey === selectedKey);
@@ -270,6 +272,8 @@ export default function AdminEmailCenter() {
             : item,
         ),
       );
+      // Refresh the rendered saved layout without replacing the editor draft.
+      await fetchTemplates();
       setNotice({
         type: "success",
         text: "Template saved. Your message and selected recipients are ready.",
@@ -286,12 +290,26 @@ export default function AdminEmailCenter() {
     if (sendLock.current || busy || deliveryUncertain) return;
     setNotice(null);
     if (!token || !subject.trim() || !message.trim()) {
+      setEditorView("write");
       setNotice({
         type: "error",
         text: !token
           ? "Sign in as an admin before sending."
           : "Add a subject and message before sending.",
       });
+      return;
+    }
+    if (
+      sendToEmail.trim() &&
+      (sendToEmail.trim().length > 254 ||
+        !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(sendToEmail.trim()))
+    ) {
+      setNotice({
+        type: "error",
+        text: "Enter a valid email address in Other recipients, or clear it to continue.",
+      });
+      if (externalRecipients.current) externalRecipients.current.open = true;
+      externalInput.current?.focus();
       return;
     }
     if ((!recipientCount && !sendToAdmins) || recipientCount > MAX_RECIPIENTS) {
@@ -392,7 +410,7 @@ export default function AdminEmailCenter() {
           <FiUsers aria-hidden="true" /> Up to 5 recipients per send
         </span>
       </header>
-      <form onSubmit={handleSend} className="email-workspace">
+      <form onSubmit={handleSend} className="email-workspace" noValidate>
         <aside
           className="email-audience"
           aria-labelledby="email-recipients-heading"
@@ -602,13 +620,14 @@ export default function AdminEmailCenter() {
                   ? "Batch full. Remove a recipient to choose someone else."
                   : "Selections stay with you as you search and browse.")}
             </p>
-            <details className="email-additional">
+            <details className="email-additional" ref={externalRecipients}>
               <summary>Other recipients</summary>
               <div className="email-additional-fields">
                 <label className="email-field" htmlFor="email-external">
                   Email address
                   <input
                     id="email-external"
+                    ref={externalInput}
                     type="email"
                     value={sendToEmail}
                     placeholder="name@example.com"

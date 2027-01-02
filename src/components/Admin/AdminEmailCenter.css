@@ -457,6 +457,7 @@
 }
 .email-template-row .email-field {
   flex: 1;
+  min-width: 0;
   margin-bottom: 0;
 }
 .email-template-row .email-icon-button {
