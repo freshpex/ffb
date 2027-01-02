@@ -6,6 +6,7 @@ import HomePageSection2 from "./HomePageSection2";
 import HomePageSection3 from "./HomePageSection3";
 import HomePageSection4 from "./HomePageSection4";
 import TradingPlan from "./TradingPlan";
+import HomePageLicense from "./HomePageLicense";
 import HomeFooter from "./HomeFooter";
 import { Suspense, lazy } from "react";
 const TradingViewChart = lazy(() => import("./TradingViewChart"));
@@ -77,6 +78,7 @@ const Home = () => {
             <TradingViewChart />
           </Suspense>
         )}
+        <HomePageLicense />
         <HomeFooter />
       </div>
     </motion.div>
